@@ -28,7 +28,8 @@
 - **Mantener presionado:** cada botón puede tener una segunda acción al mantenerlo presionado.
 - **Páginas automáticas:** el panel salta a la página que elijas cuando usas cierta app (un juego, Discord, OBS…) y vuelve al salir.
 - **Monitor del PC:** CPU, RAM, GPU, temperaturas y red.
-- **Temas y reposo:** tema Grafito (minimalista: tarjetas grafito, íconos de línea y un solo color de acento), además de Vidrio y otros más sobrios; un modo de reposo con reloj, lo que suena y los mensajes pendientes, y sonidos y animaciones sutiles al tocar.
+- **Diseño 4.0:** barra superior con pestañas, tarjetas limpias y un solo acento naranja, en modo claro, oscuro o automático (sigue a Windows). Los estilos anteriores (Grafito, Vidrio y otros) siguen disponibles. Incluye un reposo con reloj, lo que suena y los mensajes pendientes.
+- **Temporizador:** toca la hora, o ponlo en un botón; la cuenta se ve en la barra superior.
 - **Actualizaciones:** avisa en el panel cuando hay una versión nueva en GitHub; con un toque la descarga, comprueba su huella SHA-256, la instala y se reinicia.
 - **Sin foco:** la ventana nunca se activa, así que se puede usar mientras juegas o escribes.
 - **Si el mini monitor no está:** el panel se esconde en vez de tapar la pantalla principal, y vuelve solo cuando el monitor aparece. Desde el ícono de la bandeja (junto al reloj) se puede mostrar igual, abrir la configuración o salir.
@@ -93,9 +94,11 @@ En cualquier otra rama, cada push compila un `.exe` de prueba que queda en la pe
 | `pcmon.go` | Monitor del PC (PDH / NVML) |
 | `style.go` / `theme.go` / `cache.go` | Estilos, temas y caché de renderizado GDI+ |
 | `grafito.go` / `grafito_pages.go` | Tema Grafito: botones, música, monitor, mezclador, avisos y reposo |
+| `hub.go` / `palette.go` | Diseño 4.0: barra superior, inicio y colores claro/oscuro |
+| `timer.go` | Temporizador |
 | `tray.go` | Ícono de la bandeja |
 | `update.go` | Actualizaciones (con verificación SHA-256) |
 
 ## Licencia
 
-MIT. Los íconos son [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft, también con licencia MIT.
+MIT. Los emojis son [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT), los íconos de línea son de [Lucide](https://lucide.dev) (ISC) y la letra es [Inter](https://github.com/rsms/inter), con [Geist](https://github.com/vercel/geist-font) en el reloj de reposo (OFL 1.1).

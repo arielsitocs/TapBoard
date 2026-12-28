@@ -7,15 +7,17 @@ package main
 import (
 	"fmt"
 	"math"
+	"os"
 	"time"
 	"unsafe"
 )
 
-const gWarn = 0xFFFFAA4D
-
 // gHeader: título de página arriba a la izquierda y un dato tenue a la derecha.
 // Devuelve dónde empieza el contenido.
 func gHeader(c *Canvas, title, right string) float32 {
+	if isHub() {
+		return hubBarH() // la pestaña activa ya dice dónde estás
+	}
 	fs := panelH * 0.037
 	y := pad * 1.4
 	h := fs * 1.6
@@ -26,7 +28,7 @@ func gHeader(c *Canvas, title, right string) float32 {
 
 func gMonRect(i int, top float32) RectF {
 	cols, rows := 3, 2
-	bottom := pad*1.2 + 10
+	bottom := gBottom()
 	cw := (panelW - pad*float32(cols+1)) / float32(cols)
 	ch := (panelH - top - pad*float32(rows-1) - bottom) / float32(rows)
 	return RectF{pad + float32(i%cols)*(cw+pad), top + float32(i/cols)*(ch+pad), cw, ch}
@@ -47,14 +49,6 @@ type gStat struct {
 
 // Colores de cada métrica: tonos claros y vivos, distintos entre sí pero con
 // la misma luminosidad, para que el conjunto se vea parejo.
-const (
-	gColCPU  = 0xFF8FA6FF // azul lavanda
-	gColGPU  = 0xFF5FE3A1 // menta
-	gColRAM  = 0xFFC39BFF // violeta
-	gColDisk = 0xFFFFC266 // ámbar
-	gColNet  = 0xFF5CCFF0 // celeste
-	gColSys  = 0xFFB9BFCC // gris claro
-)
 
 func gStatCard(c *Canvas, r RectF, st gStat) {
 	col := st.col
@@ -65,7 +59,18 @@ func gStatCard(c *Canvas, r RectF, st gStat) {
 		col = gWarn // carga alta: toda la tarjeta avisa en naranja
 	}
 	// fondo con un tinte muy leve del color de la métrica arriba
-	c.RoundRectGrad(r.X, r.Y, r.W, r.H, gRadius(r), mix(gSurface, col, 0.10), gSurface)
+	plain := len(st.hist) == 0 && st.barFrac < 0 // sin gráfico ni barra
+	if isHub() {
+		split := r.H * 0.64
+		hubCard(c, r, split, 0)
+		if plain { // el dato va en el panel de abajo
+			ls := r.H * 0.066
+			c.Text(st.line, textFont, ls, FontStyleRegular, gMuted, RectF{r.X + r.H*0.085, r.Y + split, r.W - r.H*0.17, r.H - split}, AlignNear, AlignCenter)
+			st.line = ""
+		}
+	} else {
+		c.RoundRectGrad(r.X, r.Y, r.W, r.H, gRadius(r), mix(gSurface, col, 0.10), gSurface)
+	}
 	p := r.H * 0.1
 	ns := r.H * 0.062
 	// encabezado: punto de color + NOMBRE · dato a la derecha
@@ -87,7 +92,7 @@ func gStatCard(c *Canvas, r RectF, st gStat) {
 	c.Text(st.value, semiFont, vs, semiStyle, vc, RectF{r.X + p, vy, r.W - 2*p, vs * 1.3}, AlignNear, AlignCenter)
 	if st.unit != "" {
 		us := vs * 0.4
-		c.Text(st.unit, semiFont, us, semiStyle, gMuted, RectF{r.X + p + vw + vs*0.18, vy + vs*0.36, r.W - 2*p - vw, vs * 0.85}, AlignNear, AlignCenter)
+		c.Text(st.unit, semiFont, us, semiStyle, gMuted, RectF{r.X + p + vw + vs*0.24, vy + vs*0.36, r.W - 2*p - vw, vs * 0.85}, AlignNear, AlignCenter)
 	}
 	lineW := r.W - 2*p
 	// medidor circular a la derecha del valor
@@ -104,6 +109,10 @@ func gStatCard(c *Canvas, r RectF, st gStat) {
 	ly := vy + vs*1.3
 	if st.line != "" {
 		ls := r.H * 0.058
+		if isHub() {
+			ls *= 0.94
+			lineW += p * 0.7
+		}
 		// hasta dos líneas: junto al medidor el texto largo (GPU · VRAM) no se corta
 		c.TextWrap(st.line, textFont, ls, FontStyleRegular, gMuted, RectF{r.X + p, ly, lineW, ls * 2.7}, AlignNear, AlignNear)
 	}
@@ -170,7 +179,7 @@ func gAreaChart(c *Canvas, r RectF, hist []float64, maxV float64, col uint32) {
 	// guía al 50 %
 	gy := bottom - gh*0.08 - gh*0.42
 	for x := r.X + rad*0.6; x < r.X+r.W-rad*0.6; x += 10 {
-		c.Line(x, gy, x+4, gy, 1, 0x14FFFFFF)
+		c.Line(x, gy, x+4, gy, 1, 0x20000000|gText&0xFFFFFF)
 	}
 	area := append([]PointF{{pts[0].X, bottom}}, pts...)
 	area = append(area, PointF{right, bottom})
@@ -245,7 +254,7 @@ func gPaintMonitor(c *Canvas, s PCStats) {
 	}
 	gpu.line = s.GPUName
 	if s.VRAMTotal > 0 {
-		gpu.line += fmt.Sprintf(" · VRAM %.1f / %.0f GB", s.VRAMUsed, s.VRAMTotal)
+		gpu.line += fmt.Sprintf(" · VRAM\u00a0%.1f\u00a0/\u00a0%.0f\u00a0GB", s.VRAMUsed, s.VRAMTotal)
 	}
 	if s.GPUPower >= 0 && s.GPUTemp < 0 {
 		gpu.right = fmt.Sprintf("%.0f W", s.GPUPower)
@@ -293,7 +302,12 @@ func gPaintMonitor(c *Canvas, s PCStats) {
 
 // ---------------------------------------------------------------- mezclador
 
-func gMixTop() float32 { return pad*1.4 + panelH*0.037*1.6 + pad*0.9 }
+func gMixTop() float32 {
+	if isHub() {
+		return hubBarH()
+	}
+	return pad*1.4 + panelH*0.037*1.6 + pad*0.9
+}
 
 func gMixCols() int {
 	n := len(mixApps)
@@ -309,7 +323,7 @@ func gMixCols() int {
 func gMixCard(i int) RectF {
 	cols := gMixCols()
 	top := gMixTop()
-	bottom := pad*1.2 + 10
+	bottom := gBottom()
 	cw := (panelW - pad*float32(cols+1)) / float32(cols)
 	return RectF{pad + float32(i)*(cw+pad), top, cw, panelH - top - bottom}
 }
@@ -339,6 +353,14 @@ func gMuteRect(i int) RectF {
 	return RectF{r.X + p, my, r.W - 2*p, mh}
 }
 
+// gPeakCol: marca del nivel sobre el relleno de la barra.
+func gPeakCol() uint32 {
+	if isHub() {
+		return gAccent
+	}
+	return 0x590B0C0F
+}
+
 func gPaintMixer(c *Canvas) {
 	n := len(mixApps)
 	if n > maxMixApps {
@@ -359,13 +381,21 @@ func gPaintMixer(c *Canvas) {
 		r, p, chip, nameY, _, _, pctY, _, _ := gMixParts(i)
 		bg := uint32(gSurface)
 		if mixDrag == i {
-			bg = lighten(bg, 0.04)
+			bg = gPress(bg, 0.04)
 		}
-		c.RoundRect(r.X, r.Y, r.W, r.H, min32(r.W, r.H)*0.075, bg)
+		if isHub() {
+			press := float32(0)
+			if mixDrag == i {
+				press = 0.5
+			}
+			hubCard(c, r, pctY-r.Y-p*0.5, press)
+		} else {
+			gPanel(c, r, gRadius(r), bg)
+		}
 		// ícono de la app
 		cx := r.X + (r.W-chip)/2
 		cy := r.Y + p
-		c.RoundRect(cx, cy, chip, chip, chip*0.18, gRaised)
+		c.RoundRect(cx, cy, chip, chip, gChipRad(chip), gRaised)
 		if a.system {
 			is := chip * 0.5
 			gIcon(c, nil, glyphs["speaker_high_volume"], cx+(chip-is)/2, cy+(chip-is)/2, is, gText)
@@ -382,9 +412,9 @@ func gPaintMixer(c *Canvas) {
 		f := gFaderRect(i)
 		rad := f.W * 0.32
 		c.RoundRect(f.X, f.Y, f.W, f.H, rad, gRaised)
-		fill := uint32(gAccent)
+		fill := uint32(gPrimary)
 		if a.muted {
-			fill = 0xFF4A4F59
+			fill = gFaint
 		}
 		fh := f.H * a.volume
 		if fh > 1 {
@@ -394,7 +424,7 @@ func gPaintMixer(c *Canvas) {
 		if a.peak > 0.005 && !a.muted && fh > 8 {
 			ph := fh * float32(math.Min(1, float64(a.peak)*1.4))
 			y := f.Y + f.H - ph
-			c.RoundRect(f.X+f.W*0.25, y, f.W*0.5, 3, 1.5, 0x590B0C0F)
+			c.RoundRect(f.X+f.W*0.25, y, f.W*0.5, 3, 1.5, gPeakCol())
 		}
 		// porcentaje
 		pct := fmt.Sprintf("%d %%", int(math.Round(float64(a.volume)*100)))
@@ -410,7 +440,7 @@ func gPaintMixer(c *Canvas) {
 			mb, mt, label, g = gText, gInk, "Activar", glyphs["muted_speaker"]
 		}
 		if pressed == 2100+i {
-			mb = lighten(mb, 0.1)
+			mb = gPress(mb, 0.1)
 		}
 		c.RoundRect(m.X, m.Y, m.W, m.H, m.H*0.3, mb)
 		ms := m.H * 0.34
@@ -428,13 +458,19 @@ func gPaintMixer(c *Canvas) {
 // elevada; el color queda solo en la pastilla del ícono.
 func gPaintNotif(c *Canvas, r RectF) {
 	rad := r.H * 0.24
-	c.RoundRect(r.X, r.Y+r.H*0.05, r.W, r.H, rad, 0x8C000000) // sombra
-	bg := uint32(0xFF2A2E35)
+	if isHub() {
+		for k := float32(3); k >= 1; k-- { // sombra difusa en capas
+			c.RoundRect(r.X-k*2, r.Y+r.H*0.03-k, r.W+k*4, r.H+k*3, rad+k*2, 0x12000000)
+		}
+	} else {
+		c.RoundRect(r.X, r.Y+r.H*0.05, r.W, r.H, rad, 0x8C000000) // sombra
+	}
+	bg := gNotifBG
 	if notifPressed {
-		bg = lighten(bg, 0.06)
+		bg = gPress(bg, 0.06)
 	}
 	c.RoundRect(r.X, r.Y, r.W, r.H, rad, bg)
-	c.RoundRectStroke(r.X+0.5, r.Y+0.5, r.W-1, r.H-1, rad, 1, 0xFF3A3F48)
+	c.RoundRectStroke(r.X+0.5, r.Y+0.5, r.W-1, r.H-1, rad, 1, gLine)
 	chip := r.H * 0.56
 	cx, cy := r.X+r.H*0.22, r.Y+(r.H-chip)/2
 	tint, g := uint32(gGreen), glyphs["speech_balloon"]
@@ -577,7 +613,25 @@ func gPaintIdle(c *Canvas) {
 		bx, bw, align = dx, panelW, AlignCenter
 	}
 	y := (panelH-blockH)/2 + dy
-	c.Text(now.Format("15:04"), clockFont(), clockS, FontStyleRegular, col(0xFFF2F3F5), RectF{bx - clockS*0.04, y, bw, clockS * 1.05}, align, AlignCenter)
+	// el rectángulo es más ancho que la columna: GDI+ corta el texto con "…" si
+	// queda justo, y las horas anchas ("00:08") no cabían
+	cw := bw
+	if show {
+		cw = panelW * 0.6
+	}
+	hour := now.Format("15:04")
+	if t := os.Getenv("PANEL_DEMO_HOUR"); demo && t != "" {
+		hour = t // para capturas
+	}
+	hs0 := clockS
+	if isHub() {
+		hs0 *= 0.86 // Geist es más ancha que Segoe
+	}
+	hx := bx
+	if show {
+		hx -= hs0 * 0.13 // a ras de la fecha
+	}
+	c.Text(hour, clockFont(), hs0, FontStyleRegular, col(0xFFF2F3F5), RectF{hx, y, cw, clockS * 1.05}, align, AlignCenter)
 	y += clockS * 1.05
 	c.Text(date, semiFont, ds, semiStyle, col(0xCCFFFFFF), RectF{bx, y, bw, ds * 1.6}, align, AlignCenter)
 	y += ds * 2.2
@@ -596,7 +650,7 @@ func gPaintIdle(c *Canvas) {
 		py := y + panelH*0.02
 		c.RoundRect(px, py, pw, ph, ph/2, col(0x22FFFFFF))
 		c.Circle(px+ms*0.95, py+ph/2, ms*0.3, col(gGreen))
-		c.Text(t, textFont, ms, FontStyleRegular, col(0xE6FFFFFF), RectF{px + ms * 1.6, py, tw + ms*0.8, ph}, AlignNear, AlignCenter)
+		c.Text(t, textFont, ms, FontStyleRegular, col(0xE6FFFFFF), RectF{px + ms*1.6, py, tw + ms*0.8, ph}, AlignNear, AlignCenter)
 	}
 
 	if show {
@@ -658,6 +712,7 @@ func textWidth(c *Canvas, s, familyName string, sizePx float32, style int) float
 	if s == "" {
 		return 0
 	}
+	familyName, style = resolveFont(s, familyName, style)
 	fam := c.family(familyName)
 	if fam == 0 {
 		fam = c.family("Segoe UI")

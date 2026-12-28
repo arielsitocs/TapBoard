@@ -50,6 +50,7 @@ var actionDefs = []actionDef{
 	{"closeApp", "cross_mark", "Cerrar app", 0xFF4A3030},
 	{"sleep", "crescent_moon", "Suspender", 0xFF233650},
 	{"shutdown", "stop_sign", "Apagar", 0xFF6E2A33},
+	{"timer", "hourglass_not_done", "Temporizador", 0xFF6D5328},
 	{"empty", "", "Vacío", 0xFF242528},
 }
 
@@ -143,6 +144,9 @@ func visualOf(b BotonP2) (*Image, string, uint32) {
 	default:
 		a := actionByKey(b.Accion)
 		img, label, col = icons[a.icon], a.label, a.col
+		if left := timerLeft(); a.key == "timer" && left > 0 {
+			label = fmtLeft(left)
+		}
 		if a.key == "folder" && cfg.Carpeta != "" {
 			label = filepathBase(cfg.Carpeta)
 		}
@@ -264,6 +268,10 @@ func drawSlot(c *Canvas, bp, s int) {
 	id := slotID(bp, s)
 	if id == reorderID {
 		r := rectOf(id)
+		if isGrafito() {
+			c.RoundRect(r.X, r.Y, r.W, r.H, gRadius(r), gTrack)
+			return
+		}
 		c.RoundRect(r.X, r.Y, r.W, r.H, radius(r), 0xFF1C1D20)
 		return
 	}
@@ -365,6 +373,8 @@ func runButton(b BotonP2, bp, i int) {
 		pShellExecuteW.Call(0, wstrPtr("open"), wstrPtr("explorer.exe"), 0, 0, SW_SHOWNORMAL)
 	case "settings":
 		openSettings()
+	case "timer":
+		openTimer()
 	case "desktop":
 		keyCombo(0x5B, 0x44)
 	case "clipboard":

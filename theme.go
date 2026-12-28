@@ -12,17 +12,21 @@ import (
 )
 
 var themeKeys = []string{"grafito", "glass", "dark", "oled", "graphite", "midnight"}
-var themeLabels = []string{"Grafito", "Vidrio", "Oscuro", "OLED", "Gris", "Noche"}
+var themeLabels = []string{"Grafito", "Vidrio", "Clásico", "OLED", "Gris", "Noche"}
 
 func isGlass() bool { return cfg.Theme == "glass" }
 
-func themeIndex() int {
-	for i, k := range themeKeys {
-		if k == cfg.Theme {
+// Apariencia del diseño actual (Hub): automática, clara u oscura.
+var hubKeys = []string{"hub", "hublight", "hubdark"}
+var hubLabels = []string{"Automático", "Claro", "Oscuro"}
+
+func indexOf(list []string, s string) int {
+	for i, k := range list {
+		if k == s {
 			return i
 		}
 	}
-	return 0
+	return -1
 }
 
 func themeBG() uint32 {
@@ -35,7 +39,7 @@ func themeBG() uint32 {
 		return 0xFF0B1220
 	case "glass":
 		return 0xFF0A0C12
-	case "grafito":
+	case "grafito", "hub", "hublight", "hubdark":
 		return gBG
 	}
 	return colBG

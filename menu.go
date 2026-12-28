@@ -89,15 +89,25 @@ func menuAppendGlyph(m uintptr, flags uintptr, id uintptr, text string, glyph ru
 	pAppendMenuW.Call(m, flags|MF_OWNERDRAW, id, uintptr(len(ownerItems)))
 }
 
-var menuBrushGrafito uintptr
+var (
+	menuBrushGrafito uintptr
+	menuBrushCol     uint32
+)
 
 func styleMenu(m uintptr) {
 	if menuBrush == 0 {
-		menuBrush, _, _ = pCreateSolidBrush.Call(0x00242120)          // BGR de menuBG
-		menuBrushGrafito, _, _ = pCreateSolidBrush.Call(0x002F2521) // BGR de gSurface
+		menuBrush, _, _ = pCreateSolidBrush.Call(0x00242120) // BGR de menuBG
 	}
 	brush := menuBrush
 	if isGrafito() {
+		if menuBrushCol != gSurface {
+			if menuBrushGrafito != 0 {
+				pDeleteObject.Call(menuBrushGrafito)
+			}
+			bgr := gSurface&0xFF<<16 | gSurface&0xFF00 | gSurface>>16&0xFF
+			menuBrushGrafito, _, _ = pCreateSolidBrush.Call(uintptr(bgr))
+			menuBrushCol = gSurface
+		}
 		brush = menuBrushGrafito
 	}
 	type menuInfo struct {
@@ -160,18 +170,18 @@ func gDrawMenuItem(c *Canvas, r RectF, it ownerItem, state uint32) {
 	c.RoundRect(r.X, r.Y, r.W, r.H, 0, gSurface)
 	if it.sep {
 		y := r.Y + r.H/2
-		c.Line(r.X+fs*0.9, y, r.X+r.W-fs*0.9, y, 1, 0xFF333846)
+		c.Line(r.X+fs*0.9, y, r.X+r.W-fs*0.9, y, 1, gLine)
 		return
 	}
 	if it.header {
-		c.Text(upper(it.text), semiFont, fs*0.72, semiStyle, gMuted, RectF{r.X + fs * 1.0, r.Y, r.W - fs*2, r.H}, AlignNear, AlignCenter)
+		c.Text(upper(it.text), semiFont, fs*0.72, semiStyle, gMuted, RectF{r.X + fs*1.0, r.Y, r.W - fs*2, r.H}, AlignNear, AlignCenter)
 		return
 	}
 	selected := state&ODS_SELECTED != 0 && !it.disabled
 	if selected {
 		c.RoundRect(r.X+fs*0.35, r.Y+fs*0.12, r.W-fs*0.7, r.H-fs*0.24, fs*0.42, gRaised)
 	}
-	txt, ic := uint32(gText), uint32(0xFFA3A9B6)
+	txt, ic := uint32(gText), uint32(gSoft)
 	if selected {
 		ic = gText
 	}
@@ -197,7 +207,7 @@ func gDrawMenuItem(c *Canvas, r RectF, it ownerItem, state uint32) {
 		// interruptor a la derecha
 		tw, th := fs*1.9, fs*1.1
 		sx, sy := right-tw, r.Y+(r.H-th)/2
-		bg, knob, kx := uint32(gTrack), uint32(0xFFA3A9B6), sx+th/2
+		bg, knob, kx := uint32(gTrack), uint32(gSoft), sx+th/2
 		if checked {
 			bg, knob, kx = gAccent, 0xFFFFFFFF, sx+tw-th/2
 		}
@@ -235,7 +245,7 @@ func onDrawItem(lparam uintptr) {
 	}
 	bg, hover, line, check := uint32(menuBG), uint32(menuHover), uint32(0xFF3A3D42), uint32(0xFF4FC3F7)
 	if isGrafito() {
-		bg, hover, line, check = gSurface, gRaised, 0xFF3A3F48, gAccent
+		bg, hover, line, check = gSurface, gRaised, gLine, gAccent
 	}
 	c.RoundRect(r.X, r.Y, r.W, r.H, 0, bg)
 	if it.sep {

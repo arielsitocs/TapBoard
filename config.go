@@ -19,6 +19,7 @@ type Config struct {
 	WhatsAppTexto     bool        `json:"whatsAppShowMessage"`
 	Botones           []BotonP2   `json:"buttons"`
 	Sonidos           bool        `json:"tapSound"`
+	Toque             string      `json:"tapStyle,omitempty"` // "" = gota
 	PaginasExtra      [][]BotonP2 `json:"extraPages"`
 	MainButtons       []BotonP2   `json:"mainButtons"`
 	Theme             string      `json:"theme"`
@@ -45,7 +46,7 @@ func defaultConfig() Config {
 		Botones:           defaultBotones(),
 		Sonidos:           true,
 		MainButtons:       defaultMainButtons(),
-		Theme:             "grafito",
+		Theme:             "hubdark",
 		IdleMinutes:       3,
 		CheckUpdates:      true,
 	}

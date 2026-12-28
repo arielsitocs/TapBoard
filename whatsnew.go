@@ -140,7 +140,7 @@ func paintWhatsNew(c *Canvas) {
 	c.RoundRect(x, y+6*s, w, h, 22*s, 0x60000000)
 	if isGrafito() {
 		c.RoundRect(x, y, w, h, 22*s, gSurface)
-		c.RoundRectStroke(x+0.5, y+0.5, w-1, h-1, 22*s, 1, 0xFF3A3F48)
+		c.RoundRectStroke(x+0.5, y+0.5, w-1, h-1, 22*s, 1, gLine)
 	} else {
 		c.RoundRectGrad(x, y, w, h, 22*s, 0xFF2A2D33, 0xFF1F2125)
 		c.RoundRectStroke(x+0.5, y+0.5, w-1, h-1, 22*s, 1, 0x22FFFFFF)
@@ -149,8 +149,8 @@ func paintWhatsNew(c *Canvas) {
 	is := 46 * s
 	c.DrawImage(icons["tapboard_logo"], x+24*s, y+22*s, is, is)
 	tx := x + 24*s + is + 14*s
-	c.Text("Novedades", semiFont, 22*s, semiStyle, colWhite, RectF{tx, y + 20*s, w - (tx - x) - 20*s, 28 * s}, AlignNear, AlignCenter)
-	c.Text("TapBoard "+wnVersion, textFont, 14*s, FontStyleRegular, 0xB3FFFFFF, RectF{tx, y + 46*s, w - (tx - x) - 20*s, 22 * s}, AlignNear, AlignCenter)
+	c.Text("Novedades", semiFont, 22*s, semiStyle, wnText(0xFF), RectF{tx, y + 20*s, w - (tx - x) - 20*s, 28 * s}, AlignNear, AlignCenter)
+	c.Text("TapBoard "+wnVersion, textFont, 14*s, FontStyleRegular, wnText(0xB3), RectF{tx, y + 46*s, w - (tx - x) - 20*s, 22 * s}, AlignNear, AlignCenter)
 
 	ly := y + 92*s
 	for _, it := range wnItems {
@@ -162,8 +162,8 @@ func paintWhatsNew(c *Canvas) {
 			dot = gAccent
 		}
 		c.Circle(x+34*s, ly+rowH/2, 3.5*s, dot)
-		c.Text(it, textFont, 15*s, FontStyleRegular, 0xF0FFFFFF, RectF{x + 48*s, ly, w - 72*s, rowH}, AlignNear, AlignCenter)
+		c.Text(it, textFont, 15*s, FontStyleRegular, wnText(0xF0), RectF{x + 48*s, ly, w - 72*s, rowH}, AlignNear, AlignCenter)
 		ly += rowH
 	}
-	c.Text("Toca para cerrar", textFont, 12.5*s, FontStyleRegular, 0x80FFFFFF, RectF{x, y + h - 38*s, w, 26 * s}, AlignCenter, AlignCenter)
+	c.Text("Toca para cerrar", textFont, 12.5*s, FontStyleRegular, wnText(0x99), RectF{x, y + h - 38*s, w, 26 * s}, AlignCenter, AlignCenter)
 }

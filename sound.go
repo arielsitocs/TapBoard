@@ -94,5 +94,11 @@ func playWav(w []byte) {
 	pPlaySoundW.Call(uintptr(unsafe.Pointer(&w[0])), 0, 0x4|0x1|0x2)
 }
 
-func clickSound() { playWav(clickWav) }
-func pageSound()  { playWav(pageWav) }
+// clickSound toca la siguiente toma del sonido elegido: varían un poco de tono,
+// como teclas de verdad, para que no suene repetido.
+func clickSound() {
+	takes := tapTakes[tapIndex()]
+	clickTake = (clickTake + 1) % len(takes)
+	playWav(takes[clickTake])
+}
+func pageSound() { playWav(pageWav) }

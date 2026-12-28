@@ -66,13 +66,24 @@ func slotOf(id int) (int, int) {
 
 func slotRect(s int) RectF {
 	cols, rows := 4, 2
-	bottom := pad*1.2 + 10
 	cw := (panelW - pad*float32(cols+1)) / float32(cols)
+	if isHub() {
+		top := hubBarH()
+		ch := (panelH - top - pad*float32(rows)) / float32(rows)
+		return RectF{pad + float32(s%cols)*(cw+pad), top + float32(s/cols)*(ch+pad), cw, ch}
+	}
+	bottom := pad*1.2 + 10
 	ch := (panelH - pad*float32(rows) - bottom) / float32(rows)
 	return RectF{pad + float32(s%cols)*(cw+pad), pad + float32(s/cols)*(ch+pad), cw, ch}
 }
 
 func rectOf(id int) RectF {
+	if id >= tabBase {
+		if p := id - tabBase; p < len(tabRects) {
+			return tabRects[p]
+		}
+		return RectF{}
+	}
 	if id >= 2000 {
 		return mixerRect(id)
 	}
@@ -206,6 +217,15 @@ func paintReorderGhost(c *Canvas) {
 	img, cap, col := slotVisual(bp, s)
 	w, h := r.W*1.06, r.H*1.06
 	x, y := float32(lastPX)-w/2, float32(lastPY)-h/2
+	if isGrafito() {
+		g := RectF{x, y, w, h}
+		c.RoundRect(x, y+h*0.04, w, h, gRadius(g), 0x40000000)
+		gPanel(c, g, gRadius(g), gSurface)
+		base := min32(w, h)
+		gChip(c, img, x+base*0.1, y+base*0.1, base*0.28, col, slotCfg(bp, s).Color != "")
+		c.Text(cap, semiFont, base*0.09, semiStyle, gText, RectF{x + base*0.09, y + h - base*0.27, w - base*0.18, base * 0.17}, AlignNear, AlignCenter)
+		return
+	}
 	if bp >= 0 {
 		sn, m := appCardSnap(r, col, img)
 		if sn != nil {

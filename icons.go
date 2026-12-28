@@ -30,6 +30,7 @@ func loadIcons() {
 
 // applyIconSet elige los íconos según el tema: planos en "Vidrio", 3D en el resto.
 func applyIconSet() {
+	applyPalette()
 	applySettingsPalette()
 	m := map[string]*Image{}
 	for k, v := range icons3D {

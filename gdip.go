@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -196,7 +197,11 @@ func (c *Canvas) family(name string) uintptr {
 		return f
 	}
 	var f uintptr
-	gCreateFontFamilyFromName.Call(wstrPtr(name), 0, uintptr(unsafe.Pointer(&f)))
+	coll := uintptr(0)
+	if strings.HasPrefix(name, uiFont) {
+		coll = uiColl
+	}
+	gCreateFontFamilyFromName.Call(wstrPtr(name), coll, uintptr(unsafe.Pointer(&f)))
 	famCache[name] = f
 	return f
 }
@@ -248,6 +253,10 @@ func (c *Canvas) text(s, familyName string, sizePx float32, style int, argb uint
 	if s == "" || sizePx <= 0 || noText {
 		return
 	}
+	familyName, style = resolveFont(s, familyName, style)
+	if vAlign == AlignCenter && strings.HasPrefix(familyName, uiFont) {
+		rc.Y += sizePx * 0.045 // centrada a la vista con los íconos
+	}
 	fam := c.family(familyName)
 	if fam == 0 {
 		fam = c.family("Segoe UI")
@@ -270,7 +279,14 @@ func (c *Canvas) text(s, familyName string, sizePx float32, style int, argb uint
 	if font == 0 {
 		return
 	}
-	fmtH := cachedFormat(flags, hAlign, vAlign)
+	fmtH := uintptr(0)
+	if strings.HasPrefix(familyName, uiFont) {
+		fmtH = tightFormat(flags, hAlign, vAlign)
+		rc.X += sizePx / 6
+		rc.W -= sizePx / 3
+	} else {
+		fmtH = cachedFormat(flags, hAlign, vAlign)
+	}
 	b := brush(argb)
 	gDrawString.Call(c.g, wstrPtr(s), ^uintptr(0), font, uintptr(unsafe.Pointer(&rc)), fmtH, b)
 	gDeleteBrush.Call(b)

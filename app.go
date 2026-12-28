@@ -31,11 +31,13 @@ const (
 	tPower
 	tGear
 	tPlaylists // botón de playlists en la tarjeta de música (junto al engranaje)
+	tStats     // resumen del PC (solo Hub)
+	tClock     // hora en la barra superior (solo Hub)
 	tCount
 )
 
 // isCardButton: botones chicos que van encima de la tarjeta de música.
-func isCardButton(i int) bool { return i == tGear || i == tPlaylists }
+func isCardButton(i int) bool { return i == tGear || i == tPlaylists || i == tStats || i == tClock }
 
 type tileDef struct {
 	page, col, row, cspan int
@@ -147,6 +149,14 @@ var (
 
 func layout(w, h float32) {
 	panelW, panelH = w, h
+	if isHub() {
+		hubLayout(w, h)
+		if !swiping && !animOn {
+			scrollX = float32(page) * w
+		}
+		return
+	}
+	tiles[tStats], tiles[tClock] = RectF{}, RectF{}
 	pad = h * 0.015 // espacio entre botones
 	if p := w * 0.0095; p < pad {
 		pad = p
@@ -195,6 +205,28 @@ func inRect(r RectF, x, y float32) bool {
 
 func hitTest(x, y int32) int {
 	fx, fy := float32(x), float32(y)
+	if isHub() {
+		if fy < hubBarH() { // la barra superior está en todas las páginas
+			for p, r := range tabRects {
+				if fx >= r.X && fx < r.X+r.W {
+					return tabBase + p
+				}
+			}
+			for _, i := range []int{tGear, tClock} {
+				if r := tiles[i]; fx >= r.X && fx < r.X+r.W+pad {
+					return i
+				}
+			}
+			return -1
+		}
+		if page == 0 {
+			for _, i := range []int{tPlaylists, tPrev, tPlay, tNext, tStats} {
+				if inRect(tiles[i], fx, fy) {
+					return i
+				}
+			}
+		}
+	}
 	if page == 0 && inRect(tiles[tGear], fx, fy) {
 		return tGear
 	}
@@ -291,8 +323,11 @@ func drawRipples(c *Canvas, i int, r RectF, rad float32) {
 		}
 		e := 1 - (1-t)*(1-t)*(1-t) // ease-out
 		maxR := float32(math.Hypot(float64(r.W), float64(r.H)))
-		a := uint32(70 * (1 - t))
-		c.Circle(rp.x, rp.y, maxR*e, a<<24|0xFFFFFF)
+		a, ink := uint32(70*(1-t)), uint32(0xFFFFFF)
+		if isHub() && hubLight {
+			a, ink = a/3, 0 // en claro, una onda oscura y tenue
+		}
+		c.Circle(rp.x, rp.y, maxR*e, a<<24|ink)
 	}
 	if clipped {
 		c.ResetClip()
@@ -379,6 +414,10 @@ func paint(c *Canvas) {
 }
 
 func paintDots(c *Canvas) {
+	if isHub() {
+		paintHubBar(c)
+		return
+	}
 	r := panelH / 600 * 3.4
 	gap := r * 3.0
 	y := panelH - (pad*1.2+10)/2
@@ -410,6 +449,10 @@ func paintDots(c *Canvas) {
 }
 
 func paintPage1(c *Canvas) {
+	if isHub() {
+		paintHubHome(c)
+		return
+	}
 	if isGrafito() {
 		paintPage1Grafito(c)
 		return
@@ -467,6 +510,9 @@ func paintPage1(c *Canvas) {
 }
 
 func volTrack() (x0, x1, y float32) {
+	if isHub() {
+		return hubVolTrack()
+	}
 	r := tiles[tVolume]
 	m := r.H * 0.12
 	if mediaShowing() {
@@ -1188,6 +1234,14 @@ func keyCombo(keys ...uintptr) {
 }
 
 func activate(t int) {
+	if t >= tabBase {
+		if p := t - tabBase; p < numPages() && p != page {
+			page = p
+			pageSound()
+			startAnim()
+		}
+		return
+	}
 	if t >= 1000 && t < 2000 {
 		bp, sl := slotOf(t)
 		runSlot(bp, sl)
@@ -1256,6 +1310,12 @@ func activate(t int) {
 		showMenu()
 	case tPlaylists:
 		openPlaylists()
+	case tStats:
+		page = pageMonitor
+		pageSound()
+		startAnim()
+	case tClock:
+		openTimer()
 	}
 	invalidate(hwnd)
 }
@@ -1337,6 +1397,13 @@ func onTimer() {
 	receiveWhatsNew()
 	receivePlaylists()
 	receiveSpotify()
+	checkTimer()
+	if tickCount%20 == 0 {
+		checkWindowsTheme()
+	}
+	if isHub() && tickCount%10 == 0 && (page == 0 || time.Now().Second() == 0) {
+		invalidate(hwnd) // hora y resumen del PC
+	}
 	if tickCount%5 == 0 {
 		checkAutoPage()
 	}
@@ -1467,6 +1534,7 @@ func showMenu() {
 		return
 	case cmdReload:
 		cfg = loadConfig()
+		applyIconSet()
 		placeWindow()
 	case cmdAutostart:
 		exe, _ := os.Executable()
@@ -1707,6 +1775,7 @@ func pickFonts() {
 			break
 		}
 	}
+	loadUIFonts()
 }
 
 func main() {
@@ -1718,15 +1787,7 @@ func main() {
 
 	// El modo demo (PANEL_DEMO, solo para pruebas) puede abrirse junto a la app real.
 	demo = os.Getenv("PANEL_DEMO") != ""
-	// Si la versión antigua (Panel Táctil) sigue abierta, avisar.
-	if demo {
-		// sin instancia única
-	} else if _, _, e := pCreateMutexW.Call(0, 0, wstrPtr("PanelTactil_UnicaInstancia")); e != nil {
-		if errno, ok := e.(syscall.Errno); ok && errno == 183 {
-			messageBox("Panel Táctil (la versión anterior) sigue abierto.\n\nCiérralo desde Engranaje → Salir y vuelve a abrir TapBoard.", "TapBoard")
-			return
-		}
-	}
+	// Una sola copia: si TapBoard ya está abierto, esta se cierra sin avisar.
 	// Después de actualizar, la versión anterior puede tardar un momento en cerrarse.
 	for try := 0; !demo; try++ {
 		h, _, err := pCreateMutexW.Call(0, 0, wstrPtr("TapBoard_UnicaInstancia"))
@@ -1751,13 +1812,17 @@ func main() {
 		return
 	}
 	cfg = loadConfig()
-	if versionNewer("3.0.0", cfg.SeenVersion) {
-		cfg.Theme = "grafito" // el rediseño de la 3.0.0 se estrena activado
+	if versionNewer("4.0.0", cfg.SeenVersion) {
+		cfg.Theme = "hubdark" // el rediseño de la 4.0.0 se estrena activado
 		saveConfig(cfg)
 	}
 	if exe, err := os.Executable(); err == nil && !demo {
 		migrateAutostart(exe)
-		if autostartEnabled() {
+		if inStartupFolder(exe) {
+			// el .exe vive en la carpeta Inicio: Windows ya lo abre, y con la
+			// entrada del registro se abriría dos veces
+			removeRunEntry()
+		} else if autostartEnabled() {
 			setAutostart(true, exe) // por si el .exe cambió de nombre o de carpeta
 		}
 	}
@@ -1836,6 +1901,9 @@ func main() {
 			openPicker(0, 1)
 		case "playlists":
 			openPlaylists()
+		case "timer":
+			startTimer(25*time.Minute - 1)
+			openTimer()
 		case "menu":
 			pPostMessageW.Call(hwnd, WM_APP_DEMOMENU, 0, 0)
 		case "hotkey":

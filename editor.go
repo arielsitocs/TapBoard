@@ -254,7 +254,7 @@ func paintKeyboard(c *Canvas, oy float32) {
 	top := oy + panelH - kh
 	kbBG := uint32(0xFF1C1D20)
 	if isGrafito() {
-		kbBG = 0xFF16181C
+		kbBG = gKeyboard
 	}
 	c.RoundRect(0, top, panelW, kh+20*s, 16*s, kbBG)
 	gp := 6 * s
@@ -264,7 +264,7 @@ func paintKeyboard(c *Canvas, oy float32) {
 		i := len(kbdHits)
 		kbdHits = append(kbdHits, sHit{r, func() { kbdType(typ) }})
 		if kbdPressed == i {
-			col = lighten(col, 0.2)
+			col = gPress(col, 0.2)
 		}
 		c.RoundRect(r.X, r.Y, r.W, r.H, 8*s, col)
 		switch label {
@@ -292,7 +292,7 @@ func paintKeyboard(c *Canvas, oy float32) {
 		}
 		x := (panelW - total) / 2
 		if ri == 2 {
-			col := uint32(0xFF4A4E55)
+			col := uint32(sColBtn3)
 			if kbdShift {
 				col = sColAccent
 			}
@@ -304,11 +304,11 @@ func paintKeyboard(c *Canvas, oy float32) {
 			if kbdShift && !kbdSymbols {
 				lbl = strings.ToUpper(lbl)
 			}
-			key(RectF{x, y, kw, keyH}, lbl, string(k), 0xFF34373C)
+			key(RectF{x, y, kw, keyH}, lbl, string(k), sColBtn)
 			x += kw + gp
 		}
 		if ri == 2 {
-			key(RectF{x, y, kw * 1.4, keyH}, "⌫", "⌫", 0xFF4A4E55)
+			key(RectF{x, y, kw * 1.4, keyH}, "⌫", "⌫", sColBtn3)
 		}
 		y += keyH + gp
 	}
@@ -324,12 +324,12 @@ func paintKeyboard(c *Canvas, oy float32) {
 	}
 	total := bw*float32(n-1) + sw + gp*float32(n)
 	x := (panelW - total) / 2
-	key(RectF{x, y, bw, keyH}, sym, sym, 0xFF4A4E55)
+	key(RectF{x, y, bw, keyH}, sym, sym, sColBtn3)
 	x += bw + gp
-	key(RectF{x, y, sw, keyH}, "espacio", "espacio", 0xFF34373C)
+	key(RectF{x, y, sw, keyH}, "espacio", "espacio", sColBtn)
 	x += sw + gp
 	if kbdMulti {
-		key(RectF{x, y, bw, keyH}, "↵", "↵", 0xFF4A4E55)
+		key(RectF{x, y, bw, keyH}, "↵", "↵", sColBtn3)
 		x += bw + gp
 	}
 	key(RectF{x, y, bw, keyH}, "Listo", "Listo", sColAccent)
@@ -367,31 +367,31 @@ func paintPicker(c *Canvas) {
 	}
 	btn := func(r RectF, label string, col uint32, fn func()) {
 		if fixed(r, fn) {
-			col = lighten(col, 0.15)
+			col = gPress(col, 0.15)
 		}
 		c.RoundRect(r.X, r.Y, r.W, r.H, r.H/2, col)
-		c.Text(label, semiFont, 14*s, semiStyle, 0xFFFFFFFF, r, AlignCenter, AlignCenter)
+		c.Text(label, semiFont, 14*s, semiStyle, inkOn(col), r, AlignCenter, AlignCenter)
 	}
 
 	// cabecera
 	c.Text(pickerTitle(), semiFont, 21*s, semiStyle, sColText, RectF{20 * s, 14 * s, panelW * 0.5, 40 * s}, AlignNear, AlignCenter)
 	btn(RectF{panelW - 16*s - 120*s, 16 * s, 120 * s, 36 * s}, "Guardar", sColAccent, saveEditor)
-	btn(RectF{panelW - 16*s - 120*s - 10*s - 112*s, 16 * s, 112 * s, 36 * s}, "Cancelar", 0xFF34373C, closePicker)
+	btn(RectF{panelW - 16*s - 120*s - 10*s - 112*s, 16 * s, 112 * s, 36 * s}, "Cancelar", sColBtn, closePicker)
 	// Toque / Mantener
 	{
 		segW := 112 * s
 		sx := panelW - 16*s - 120*s - 10*s - 112*s - 18*s - segW*2
 		sr := RectF{sx, 16 * s, segW * 2, 36 * s}
-		c.RoundRect(sr.X, sr.Y, sr.W, sr.H, sr.H/2, 0xFF26282C)
+		c.RoundRect(sr.X, sr.Y, sr.W, sr.H, sr.H/2, sColField)
 		for k, name := range []string{"Toque", "Mantener"} {
 			on := k == 1
 			r := RectF{sx + float32(k)*segW, sr.Y, segW, sr.H}
 			col, tc := uint32(0x00000000), uint32(sColSub)
 			if edHoldMode == on {
-				col, tc = sColAccent, 0xFFFFFFFF
+				col, tc = sColAccent, inkOn(sColAccent)
 			}
 			if fixed(r, func() { setHoldMode(on) }) {
-				col = lighten(col|0xFF000000, 0.12)
+				col = gPress(col|0xFF000000, 0.12)
 			}
 			if col != 0 {
 				c.RoundRect(r.X+2*s, r.Y+2*s, r.W-4*s, r.H-4*s, (r.H-4*s)/2, col)
@@ -416,7 +416,7 @@ func paintHoldLeft(c *Canvas, lx, y, lw, s float32, btn func(RectF, string, uint
 	img, label, col := visualOf(edMainDraft)
 	pr := RectF{lx, y, lw, lw * 0.66}
 	if isGrafito() {
-		gPreviewCard(c, pr, img, label, kindOf(edMainDraft), col)
+		gPreviewCard(c, pr, img, label, kindOf(edMainDraft), col, edMainDraft.Color != "")
 	} else if sn, m := appCardSnap(pr, col, img); sn != nil {
 		c.DrawSnapshot(sn, ri(pr.X)-m, ri(pr.Y)-m)
 		padI := pr.H * 0.11
@@ -430,11 +430,11 @@ func paintHoldLeft(c *Canvas, lx, y, lw, s float32, btn func(RectF, string, uint
 	if holdIsSet(edDraft) {
 		_, hl, _ = visualOf(edDraft)
 	}
-	c.RoundRect(lx, y, lw, 44*s, 12*s, 0xFF26282C)
+	c.RoundRect(lx, y, lw, 44*s, 12*s, sColField)
 	c.Text(hl, semiFont, 15*s, semiStyle, sColText, RectF{lx + 14*s, y, lw - 28*s, 44 * s}, AlignNear, AlignCenter)
 	y += 44*s + 12*s
 	if holdIsSet(edDraft) {
-		btn(RectF{lx, y, lw, 38 * s}, "Quitar", 0xFF34373C, func() {
+		btn(RectF{lx, y, lw, 38 * s}, "Quitar", sColBtn, func() {
 			edDraft = BotonP2{Tipo: "action", Accion: "empty"}
 			loadDraftUI()
 			invalidate(hwnd)
@@ -447,7 +447,7 @@ func paintTapLeft(c *Canvas, lx, y, lw, s float32, btn func(RectF, string, uint3
 	img, label, col := visualOf(edDraft)
 	pr := RectF{lx, y, lw, lw * 0.66}
 	if isGrafito() {
-		gPreviewCard(c, pr, img, label, kindOf(edDraft), col)
+		gPreviewCard(c, pr, img, label, kindOf(edDraft), col, edDraft.Color != "")
 	} else if sn, m := appCardSnap(pr, col, img); sn != nil {
 		c.DrawSnapshot(sn, ri(pr.X)-m, ri(pr.Y)-m)
 		padI := pr.H * 0.11
@@ -457,9 +457,9 @@ func paintTapLeft(c *Canvas, lx, y, lw, s float32, btn func(RectF, string, uint3
 	y += pr.H + 12*s
 	// nombre
 	nf := RectF{lx, y, lw, 40 * s}
-	ncol := uint32(0xFF26282C)
+	ncol := uint32(sColField)
 	if kbdTarget == &edDraft.Nombre {
-		ncol = 0xFF2C2F34
+		ncol = sColField2
 	}
 	if fixed(nf, func() {
 		if !edNameEdited {
@@ -469,7 +469,7 @@ func paintTapLeft(c *Canvas, lx, y, lw, s float32, btn func(RectF, string, uint3
 		}
 		editText(&edDraft.Nombre, false)
 	}) {
-		ncol = lighten(ncol, 0.1)
+		ncol = gPress(ncol, 0.1)
 	}
 	c.RoundRect(nf.X, nf.Y, nf.W, nf.H, 12*s, ncol)
 	nameTxt := label
@@ -486,34 +486,34 @@ func paintTapLeft(c *Canvas, lx, y, lw, s float32, btn func(RectF, string, uint3
 		yy := y + float32(i/5)*(sz+8*s)
 		r := RectF{x, yy, sz, sz}
 		p := fixed(r, func() { edDraft.Color = hx; invalidate(hwnd) })
-		cc := uint32(0xFF3A3D42)
+		cc := sColBtn
 		if hx != "" {
 			cc, _ = parseHexColor(hx)
-			cc = lighten(cc, 0.08)
+			cc = gPress(cc, 0.08)
 			if isGrafito() {
 				cc = gPastel(cc) // así se ve el color en la pastilla del ícono
 			}
 		}
 		if p {
-			cc = lighten(cc, 0.15)
+			cc = gPress(cc, 0.15)
 		}
 		c.Circle(x+sz/2, yy+sz/2, sz/2, cc)
 		if hx == "" {
 			c.Text("Auto", semiFont, 10*s, semiStyle, sColText, r, AlignCenter, AlignCenter)
 		}
 		if hx == edDraft.Color {
-			c.Arc(x+sz/2, yy+sz/2, sz/2-2*s, 0, 360, 3*s, 0xFFFFFFFF)
+			c.Arc(x+sz/2, yy+sz/2, sz/2-2*s, 0, 360, 3*s, sColText)
 		}
 	}
 	y += 2*(sz+8*s) + 4*s
 	// ícono
 	half := (lw - 8*s) / 2
-	ic := uint32(0xFF34373C)
+	ic := uint32(sColBtn)
 	if edIconMode {
 		ic = sColAccent
 	}
 	btn(RectF{lx, y, half, 38 * s}, "Ícono", ic, func() { edIconMode = !edIconMode; pickerScroll = 0; kbdTarget = nil })
-	btn(RectF{lx + half + 8*s, y, half, 38 * s}, "Auto", 0xFF34373C, func() { edDraft.Icon = ""; invalidate(hwnd) })
+	btn(RectF{lx + half + 8*s, y, half, 38 * s}, "Auto", sColBtn, func() { edDraft.Icon = ""; invalidate(hwnd) })
 }
 
 func paintEditorRight(c *Canvas, oy, s, lx, lw float32, fixed func(RectF, func()) bool) {
@@ -536,12 +536,12 @@ func paintEditorRight(c *Canvas, oy, s, lx, lw float32, fixed func(RectF, func()
 			i := i
 			w := (float32(len([]rune(cName)))*8.2*s + 22*s) * k
 			r := RectF{x, cy, w, 36 * s}
-			colc, tc := uint32(0xFF2A2C31), uint32(sColText)
+			colc, tc := uint32(sColBtn2), uint32(sColText)
 			if i == edCat && !edIconMode {
-				colc, tc = sColAccent, 0xFFFFFFFF
+				colc, tc = sColAccent, inkOn(sColAccent)
 			}
 			if fixed(r, func() { edCat, edIconMode, pickerScroll = i, false, 0; kbdTarget = nil; stopRecording() }) {
-				colc = lighten(colc, 0.15)
+				colc = gPress(colc, 0.15)
 			}
 			c.RoundRect(r.X, r.Y, r.W, r.H, r.H/2, colc)
 			c.Text(cName, semiFont, 12.5*s, semiStyle, tc, r, AlignCenter, AlignCenter)
@@ -584,7 +584,7 @@ func paintEditorRight(c *Canvas, oy, s, lx, lw float32, fixed func(RectF, func()
 	if edContent > visH {
 		bh := visH * visH / edContent
 		by := pickerScroll / (edContent - visH) * (visH - bh)
-		c.RoundRect(panelW-6*s, oy+top+by, 3*s, bh, 2*s, 0x50FFFFFF)
+		c.RoundRect(panelW-6*s, oy+top+by, 3*s, bh, 2*s, 0x80000000|sColOff&0xFFFFFF)
 	}
 	paintKeyboard(c, oy)
 }
@@ -631,7 +631,7 @@ func (L *edLayout) grid(n int, item func(i int, vis bool) (*Image, string, uint3
 		}
 		col = themeTile(col)
 		if p {
-			col = lighten(col, 0.15)
+			col = gPress(col, 0.15)
 		}
 		L.c.RoundRect(r.X, r.Y, r.W, r.H, 14*s, col)
 		if sel {
@@ -655,12 +655,12 @@ func (L *edLayout) field(t *string, placeholder string, multi bool) {
 		h = 96 * s
 	}
 	r := RectF{L.x, L.y, L.w, h}
-	col := uint32(0xFF26282C)
+	col := uint32(sColField)
 	if kbdTarget == t {
-		col = 0xFF2C2F34
+		col = sColField2
 	}
 	if L.hit(r, func() { editText(t, multi) }) {
-		col = lighten(col, 0.1)
+		col = gPress(col, 0.1)
 	}
 	L.c.RoundRect(r.X, r.Y, r.W, r.H, 14*s, col)
 	if kbdTarget == t {
@@ -686,10 +686,10 @@ func (L *edLayout) button(label string, col uint32, fn func()) {
 	s := L.s
 	r := RectF{L.x, L.y, L.w, 46 * s}
 	if L.hit(r, fn) {
-		col = lighten(col, 0.15)
+		col = gPress(col, 0.15)
 	}
 	L.c.RoundRect(r.X, r.Y, r.W, r.H, r.H/2, col)
-	L.c.Text(label, semiFont, 15*s, semiStyle, 0xFFFFFFFF, r, AlignCenter, AlignCenter)
+	L.c.Text(label, semiFont, 15*s, semiStyle, inkOn(col), r, AlignCenter, AlignCenter)
 	L.y += r.H + 10*s
 }
 
@@ -721,7 +721,7 @@ func edApps(L *edLayout) {
 			img, _ = appIcon(a.Ruta)
 		}
 		sel := edDraft.Tipo == "app" && edDraft.Ruta == a.Ruta
-		return img, a.Name, 0xFF26282C, sel, func() {
+		return img, a.Name, sColField, sel, func() {
 			nb := BotonP2{Tipo: "app", Nombre: strings.TrimSpace(a.Name), Ruta: a.Ruta}
 			if edNameEdited {
 				nb.Nombre = edDraft.Nombre
@@ -786,7 +786,7 @@ func edHotkey(L *edLayout) {
 	s := L.s
 	// combinación actual, grande
 	r := RectF{L.x, L.y, L.w, 70 * s}
-	L.c.RoundRect(r.X, r.Y, r.W, r.H, 16*s, 0xFF26282C)
+	L.c.RoundRect(r.X, r.Y, r.W, r.H, 16*s, sColField)
 	cur := edDraft.Keys
 	if edDraft.Tipo != "hotkey" || cur == "" {
 		cur = "Sin atajo"
@@ -851,7 +851,7 @@ func edFile(L *edLayout) {
 			setDraft(BotonP2{Tipo: "file", Ruta: p})
 		}
 	})
-	L.button("Elegir carpeta…", 0xFF34373C, func() {
+	L.button("Elegir carpeta…", sColBtn, func() {
 		if p := pickFolder(); p != "" {
 			setDraft(BotonP2{Tipo: "file", Ruta: p})
 		}
@@ -889,7 +889,7 @@ func edIconGallery(L *edLayout) {
 	sort.Strings(names)
 	L.grid(len(names), func(i int, vis bool) (*Image, string, uint32, bool, func()) {
 		k := names[i]
-		return icons[k], "", 0xFF26282C, edDraft.Icon == k, func() { edDraft.Icon = k; invalidate(hwnd) }
+		return icons[k], "", sColField, edDraft.Icon == k, func() { edDraft.Icon = k; invalidate(hwnd) }
 	})
 }
 

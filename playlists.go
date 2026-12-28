@@ -343,11 +343,8 @@ var (
 )
 
 func openPlaylists() {
-	plScroll, plPressed = 0, -1
-	plOpen = true
 	refreshSpotifyLists(false) // trae las nuevas de la cuenta, si está conectada
-	pageSound()
-	startAnim()
+	openOverlay(overlayPlaylists)
 }
 
 func closePlaylists() {
@@ -379,7 +376,7 @@ func paintPlaylists(c *Canvas) {
 	c.ResetTransform()
 	c.SetAlpha(e)
 	defer c.SetAlpha(1)
-	c.RoundRect(-2, -2, panelW+4, panelH+4, 0, 0xF60B0C0F)
+	c.RoundRect(-2, -2, panelW+4, panelH+4, 0, gOverlay(0xF6))
 	c.Translate(0, oy-plScroll)
 	plHits = nil
 	hit := func(r RectF, fn func()) bool {
@@ -389,22 +386,34 @@ func paintPlaylists(c *Canvas) {
 	px := pad * 1.6
 	y := 18 * s
 	// encabezado
-	c.Text("Playlists", semiFont, 22*s, semiStyle, gText, RectF{px, y, panelW * 0.5, 34 * s}, AlignNear, AlignCenter)
+	head := "Playlists"
+	if overlayKind == overlayTimer {
+		head = "Temporizador"
+	}
+	c.Text(head, semiFont, 22*s, semiStyle, gText, RectF{px, y, panelW * 0.5, 34 * s}, AlignNear, AlignCenter)
 	bh := 34 * s
 	b1 := RectF{panelW - px - 96*s, y, 96 * s, bh}
-	col := uint32(gRaised)
+	col := gRaised
+	if isHub() {
+		col = sColBtn
+	}
 	if hit(b1, closePlaylists) {
-		col = lighten(col, 0.12)
+		col = gPress(col, 0.12)
 	}
 	c.RoundRect(b1.X, b1.Y, b1.W, b1.H, bh/2, col)
 	c.Text("Cerrar", semiFont, 14*s, semiStyle, gText, b1, AlignCenter, AlignCenter)
+	if overlayKind == overlayTimer {
+		paintTimer(c, s, y+bh+18*s, hit)
+		c.ResetTransform()
+		return
+	}
 	b2 := RectF{b1.X - 10*s - 150*s, y, 150 * s, bh}
-	col = gAccent
+	col = gPrimary
 	if hit(b2, addPlaylistFromClipboard) {
-		col = lighten(col, 0.12)
+		col = gPress(col, 0.12)
 	}
 	c.RoundRect(b2.X, b2.Y, b2.W, b2.H, bh/2, col)
-	c.Text("+ Pegar link", semiFont, 14*s, semiStyle, gInk, b2, AlignCenter, AlignCenter)
+	c.Text("+ Pegar link", semiFont, 14*s, semiStyle, gOnPrimary, b2, AlignCenter, AlignCenter)
 	y += bh + 18*s
 
 	if spotifyConnected() {
@@ -441,9 +450,9 @@ func paintPlaylists(c *Canvas) {
 		pr := hit(r, func() { playPlaylist(p); closePlaylists() })
 		bg := uint32(gSurface)
 		if pr {
-			bg = lighten(bg, 0.1)
+			bg = gPress(bg, 0.1)
 		}
-		c.RoundRect(r.X, r.Y, r.W, r.H, gRadius(r)*0.7, bg)
+		gPanel(c, r, gRadius(r)*0.7, bg)
 		in := 8 * s
 		ar := RectF{r.X + in, r.Y + in, cw - 2*in, cw - 2*in}
 		if img := playlistCover(p); img != nil {

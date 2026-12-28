@@ -131,7 +131,7 @@ func paintHistory(c *Canvas) {
 	gr := isGrafito()
 	overlay := uint32(0xF0121314)
 	if gr {
-		overlay = 0xF80B0C0F
+		overlay = gOverlay(0xF8)
 	}
 	c.RoundRect(0, oy-pad*2, panelW, panelH+pad*2, pad*2*(1-historyAnim), overlay)
 	c.Translate(ox, oy-histScroll)
@@ -154,12 +154,12 @@ func paintHistory(c *Canvas) {
 		bh := 36 * s
 		b1 := RectF{cw - 22*s - 104*s, y - 1*s, 104 * s, bh}
 		b2 := RectF{b1.X - 10*s - 150*s, y - 1*s, 150 * s, bh}
-		col := uint32(0xFF34373C)
-		if gr {
+		col := uint32(sColBtn)
+		if gr && !isHub() {
 			col = gRaised
 		}
 		if hit(b1, closeHistory) {
-			col = lighten(col, 0.15)
+			col = gPress(col, 0.15)
 		}
 		c.RoundRect(b1.X, b1.Y, b1.W, b1.H, bh/2, col)
 		c.Text("Cerrar", semiFont, 14*s, semiStyle, sColText, b1, AlignCenter, AlignCenter)
@@ -168,7 +168,7 @@ func paintHistory(c *Canvas) {
 			col, ink = gGreen, gInk
 		}
 		if hit(b2, func() { openWhatsApp(); closeHistory() }) {
-			col = lighten(col, 0.15)
+			col = gPress(col, 0.15)
 		}
 		c.RoundRect(b2.X, b2.Y, b2.W, b2.H, bh/2, col)
 		c.Text("Abrir WhatsApp", semiFont, 14*s, semiStyle, ink, b2, AlignCenter, AlignCenter)
@@ -192,7 +192,7 @@ func paintHistory(c *Canvas) {
 			col = gSurface
 		}
 		if hit(r, func() { openWhatsApp(); closeHistory() }) {
-			col = lighten(col, 0.1)
+			col = gPress(col, 0.1)
 		}
 		if y+ch >= histScroll-20 && y <= histScroll+panelH+20 {
 			body := n.Body
@@ -205,7 +205,7 @@ func paintHistory(c *Canvas) {
 				c.RoundRect(r.X, r.Y, r.W, r.H, 16*s, col)
 				av := 40 * s
 				ax, ay := r.X+15*s, r.Y+(r.H-av)/2
-				c.RoundRect(ax, ay, av, av, av*0.3, 0xFF2C4A3A)
+				c.RoundRect(ax, ay, av, av, av*0.3, mix(gSurface, gGreen, 0.2))
 				ini := []rune(n.Title)
 				if len(ini) > 0 {
 					c.Text(upper(string(ini[:1])), semiFont, 17*s, semiStyle, gGreen, RectF{ax, ay, av, av}, AlignCenter, AlignCenter)
@@ -213,7 +213,7 @@ func paintHistory(c *Canvas) {
 				tx := ax + av + 14*s
 				c.Text(n.Title, semiFont, 15*s, semiStyle, gText, RectF{tx, r.Y + 11*s, r.X + r.W - tx - 150*s, 24 * s}, AlignNear, AlignCenter)
 				c.Text(when, textFont, 12.5*s, FontStyleRegular, gMuted, RectF{r.X + r.W - 150*s, r.Y + 11*s, 134 * s, 24 * s}, AlignFar, AlignCenter)
-				c.Text(body, textFont, 13.5*s, FontStyleRegular, 0xFFB5BAC4, RectF{tx, r.Y + 35*s, r.X + r.W - tx - 18*s, 24 * s}, AlignNear, AlignCenter)
+				c.Text(body, textFont, 13.5*s, FontStyleRegular, gSoft, RectF{tx, r.Y + 35*s, r.X + r.W - tx - 18*s, 24 * s}, AlignNear, AlignCenter)
 			} else {
 				c.RoundRect(r.X, r.Y, r.W, r.H, 14*s, col)
 				c.RoundRect(r.X, r.Y+14*s, 4*s, r.H-28*s, 2*s, 0xFF25D366)
@@ -225,7 +225,7 @@ func paintHistory(c *Canvas) {
 		y += ch + 10*s
 	}
 	y += 30 * s
-	c.Text("Desliza hacia arriba para cerrar", textFont, 12*s, FontStyleRegular, 0xFF6F747C, RectF{0, y - 26*s, cw, 20 * s}, AlignCenter, AlignCenter)
+	c.Text("Desliza hacia arriba para cerrar", textFont, 12*s, FontStyleRegular, sColSub, RectF{0, y - 26*s, cw, 20 * s}, AlignCenter, AlignCenter)
 	histContent = y
 	c.ResetTransform()
 }

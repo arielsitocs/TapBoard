@@ -38,6 +38,12 @@ var (
 )
 
 func applySettingsPalette() {
+	if isHub() {
+		sColBG, sColCard, sColLine = gBG, gSurface, gLine
+		sColText, sColSub, sColOff = gText, gMuted, gFaint
+		sColAccent, sColDanger = gPrimary, 0xFF8C2D3A
+		return
+	}
 	if isGrafito() {
 		sColBG, sColCard, sColLine = gBG, gSurface, 0xFF33373F
 		sColText, sColSub, sColOff = gText, gMuted, 0xFF4A4F59
@@ -244,7 +250,7 @@ func paintSettings(h uintptr) {
 			vh := float32(hh)
 			bh := vh * vh / setContent
 			by := setScroll / (setContent - vh) * (vh - bh)
-			c.RoundRect(float32(w)-6*setScale(), by+2, 3*setScale(), bh-4, 2*setScale(), 0x50FFFFFF)
+			c.RoundRect(float32(w)-6*setScale(), by+2, 3*setScale(), bh-4, 2*setScale(), 0x80000000|sColOff&0xFFFFFF)
 		}
 		c.Close()
 		pBitBlt.Call(hdc, 0, 0, uintptr(w), uintptr(hh), mem, 0, 0, SRCCOPY)
@@ -298,6 +304,9 @@ func (L *sLayout) cardBG(top, bottom float32) {
 	}
 	s := L.s
 	L.c.RoundRect(16*s, top, L.w-32*s, bottom-top, 12*s, sColCard)
+	if isHub() {
+		L.c.RoundRectStroke(16*s+0.5, top+0.5, L.w-32*s-1, bottom-top-1, 12*s, 1, gLine)
+	}
 }
 
 type sRow struct {
@@ -355,8 +364,11 @@ func toggleCtl(get func() bool, set func(bool), enabled bool) func(L *sLayout, a
 			track = sColAccent
 		}
 		knob := uint32(0xFFFFFFFF)
+		if on {
+			knob = inkOn(track)
+		}
 		if !enabled {
-			track, knob = 0xFF2E3034, 0xFF6A6D72
+			track, knob = sColLine, sColSub
 		}
 		L.c.RoundRect(r.X, r.Y, r.W, r.H, th/2, track)
 		kr := th/2 - 3*s
@@ -390,7 +402,7 @@ func segmentCtl(opts []string, get func() int, set func(int)) func(L *sLayout, a
 		x0 := a.X + a.W - total
 		y := a.Y + (a.H-h)/2
 		if L.c != nil {
-			L.c.RoundRect(x0, y, total, h, 8*s, 0xFF2B2D31)
+			L.c.RoundRect(x0, y, total, h, 8*s, sColSeg)
 		}
 		cur := get()
 		for i, o := range opts {
@@ -403,9 +415,9 @@ func segmentCtl(opts []string, get func() int, set func(int)) func(L *sLayout, a
 			col := uint32(sColSub)
 			if i == cur {
 				L.c.RoundRect(r.X+3*s, r.Y+3*s, r.W-6*s, r.H-6*s, 6*s, sColAccent)
-				col = 0xFFFFFFFF
+				col = inkOn(sColAccent)
 			} else if pr {
-				L.c.RoundRect(r.X+3*s, r.Y+3*s, r.W-6*s, r.H-6*s, 6*s, 0xFF383B40)
+				L.c.RoundRect(r.X+3*s, r.Y+3*s, r.W-6*s, r.H-6*s, 6*s, sColBtn)
 			}
 			L.c.Text(o, semiFont, 12.5*s, semiStyle, col, r, AlignCenter, AlignCenter)
 		}
@@ -425,10 +437,10 @@ func buttonCtl(labels []string, cols []uint32, fns []func()) func(L *sLayout, a 
 			if L.c != nil {
 				col := cols[i]
 				if pr {
-					col = lighten(col, 0.15)
+					col = gPress(col, 0.15)
 				}
 				L.c.RoundRect(r.X, r.Y, r.W, r.H, 8*s, col)
-				L.c.Text(labels[i], semiFont, 12.5*s, semiStyle, 0xFFFFFFFF, r, AlignCenter, AlignCenter)
+				L.c.Text(labels[i], semiFont, 12.5*s, semiStyle, inkOn(col), r, AlignCenter, AlignCenter)
 			}
 			x -= 8 * s
 		}
@@ -444,10 +456,10 @@ func checkRow(L *sLayout, label string, on bool, fn func()) {
 		bx, by, bs := 32*s, L.y+(rh-20*s)/2, 20*s
 		if on {
 			L.c.RoundRect(bx, by, bs, bs, 5*s, sColAccent)
-			L.c.Line(bx+bs*0.25, by+bs*0.52, bx+bs*0.43, by+bs*0.7, 2.2*s, 0xFFFFFFFF)
-			L.c.Line(bx+bs*0.43, by+bs*0.7, bx+bs*0.76, by+bs*0.32, 2.2*s, 0xFFFFFFFF)
+			L.c.Line(bx+bs*0.25, by+bs*0.52, bx+bs*0.43, by+bs*0.7, 2.2*s, inkOn(sColAccent))
+			L.c.Line(bx+bs*0.43, by+bs*0.7, bx+bs*0.76, by+bs*0.32, 2.2*s, inkOn(sColAccent))
 		} else {
-			L.c.RoundRect(bx, by, bs, bs, 5*s, 0xFF5A5E66)
+			L.c.RoundRect(bx, by, bs, bs, 5*s, sColOff)
 			L.c.RoundRect(bx+1.5*s, by+1.5*s, bs-3*s, bs-3*s, 4*s, sColCard)
 		}
 		L.c.Text(label, textFont, 14*s, FontStyleRegular, sColText,
@@ -481,8 +493,11 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 			{"Monitor del panel", "", 64, segmentCtl(mons,
 				func() int { return cfg.Monitor },
 				func(i int) { cfg.Monitor = i })},
-			{"Tema", "", 64, segmentCtl(themeLabels,
-				themeIndex,
+			{"Apariencia", "Automático sigue el modo de Windows", 64, segmentCtl(hubLabels,
+				func() int { return indexOf(hubKeys, cfg.Theme) },
+				func(i int) { cfg.Theme = hubKeys[i]; applyIconSet() })},
+			{"Estilos anteriores", "", 64, segmentCtl(themeLabels,
+				func() int { return indexOf(themeKeys, cfg.Theme) },
 				func(i int) { cfg.Theme = themeKeys[i]; applyIconSet() })},
 			{"Reposo", "", 64, segmentCtl([]string{"Nunca", "1", "3", "5", "10"},
 				idleIndex,
@@ -490,9 +505,20 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 			{"Siempre encima", "", 64, toggleCtl(
 				func() bool { return cfg.SiempreEncima },
 				func(b bool) { cfg.SiempreEncima = b }, true)},
-			{"Sonido al tocar", "", 64, toggleCtl(
-				func() bool { return cfg.Sonidos },
-				func(b bool) { cfg.Sonidos = b }, true)},
+			{"Sonido al tocar", "", 64, segmentCtl(append([]string{"No"}, tapLabels...),
+				func() int {
+					if !cfg.Sonidos {
+						return 0
+					}
+					return tapIndex() + 1
+				},
+				func(i int) {
+					cfg.Sonidos = i > 0
+					if i > 0 {
+						cfg.Toque = tapKeys[i-1]
+						clickSound() // para escucharlo al elegir
+					}
+				})},
 			{"Iniciar con Windows", "", 52, toggleCtl(
 				autostartEnabled,
 				func(b bool) { exe, _ := os.Executable(); setAutostart(b, exe) }, true)},
@@ -516,7 +542,7 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 		L.card([]sRow{
 			{"Carpeta del botón de descargas", folder, 64, buttonCtl(
 				[]string{"Descargas", "Cambiar…"},
-				[]uint32{0xFF34373C, sColAccent},
+				[]uint32{sColBtn, sColAccent},
 				[]func(){
 					func() { cfg.Carpeta = ""; afterSettingChange() },
 					func() {
@@ -562,9 +588,9 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 			br := RectF{16 * s, L.y, w - 32*s, bh}
 			pr := L.hit(br, func() { addButtonPage(); afterSettingChange() })
 			if c != nil {
-				col := uint32(0xFF26282C)
+				col := uint32(sColField)
 				if pr {
-					col = lighten(col, 0.12)
+					col = gPress(col, 0.12)
 				}
 				c.RoundRect(br.X, br.Y, br.W, br.H, 12*s, col)
 				c.Text("+  Agregar página de botones", semiFont, 14*s, semiStyle, sColAccent, br, AlignCenter, AlignCenter)
@@ -616,9 +642,9 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 			idSub = id[:4] + "…" + id[len(id)-4:]
 		}
 		acct := []sRow{
-			{"Client ID", idSub, 64, buttonCtl([]string{"Pegar"}, []uint32{0xFF34373C},
+			{"Client ID", idSub, 64, buttonCtl([]string{"Pegar"}, []uint32{sColBtn},
 				[]func(){func() { pasteSpotifyClientID(); invalidateAll() }})},
-			{"Redirect URI", spRedirect, 64, buttonCtl([]string{"Copiar"}, []uint32{0xFF34373C},
+			{"Redirect URI", spRedirect, 64, buttonCtl([]string{"Copiar"}, []uint32{sColBtn},
 				[]func(){func() {
 					if setClipboardText(spRedirect) {
 						toast("Copiado: " + spRedirect)
@@ -634,7 +660,7 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 				st += " como " + who
 			}
 			acct = append(acct, sRow{st, "Tus playlists aparecen solas en la tarjeta de música", 64,
-				buttonCtl([]string{"Desconectar"}, []uint32{0xFF4A2C30}, []func(){func() { disconnectSpotify(); invalidateAll() }})})
+				buttonCtl([]string{"Desconectar"}, []uint32{sColDangerBg}, []func(){func() { disconnectSpotify(); invalidateAll() }})})
 		} else {
 			// la fila dice qué falta o en qué va la conexión
 			sub, btn := "Se abre el navegador para aceptar", uint32(sColAccent)
@@ -643,7 +669,7 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 			spMu.Unlock()
 			switch {
 			case strings.TrimSpace(cfg.SpotifyClientID) == "":
-				sub, btn = "Primero pega el Client ID de tu app (arriba)", 0xFF34373C
+				sub, btn = "Primero pega el Client ID de tu app (arriba)", sColBtn
 			case waiting:
 				sub = "Esperando que aceptes en el navegador…"
 			}
@@ -664,14 +690,14 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 				kind = "Álbum"
 			}
 			rows = append(rows, sRow{playlistName(p), kind, 58,
-				buttonCtl([]string{"Quitar"}, []uint32{0xFF4A2C30}, []func(){func() { removePlaylist(i); invalidateAll() }})})
+				buttonCtl([]string{"Quitar"}, []uint32{sColDangerBg}, []func(){func() { removePlaylist(i); invalidateAll() }})})
 		}
 		L.card(rows)
 	}
 	if settingsTab == 5 {
 		// Actualizaciones
 		L.section("ACTUALIZACIONES")
-		label, col := "Buscar ahora", uint32(0xFF34373C)
+		label, col := "Buscar ahora", uint32(sColBtn)
 		if updState == updAvailable {
 			label, col = "Actualizar a "+updVersion, sColAccent
 		} else if updState == updDownloading {
@@ -695,7 +721,7 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 		L.section("RESPALDO")
 		L.card([]sRow{
 			{"Copia de seguridad", "", 64, buttonCtl(
-				[]string{"Importar…", "Exportar…"}, []uint32{0xFF34373C, sColAccent},
+				[]string{"Importar…", "Exportar…"}, []uint32{sColBtn, sColAccent},
 				[]func(){importConfig, exportConfig})},
 		})
 
@@ -703,12 +729,12 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 		L.section("OTROS")
 		L.card([]sRow{
 			{"Archivo de configuración", "", 64, buttonCtl(
-				[]string{"Abrir config.json"}, []uint32{0xFF34373C},
+				[]string{"Abrir config.json"}, []uint32{sColBtn},
 				[]func(){func() {
 					pShellExecuteW.Call(0, wstrPtr("open"), wstrPtr("notepad.exe"), wstrPtr(`"`+configPath()+`"`), 0, SW_SHOWNORMAL)
 				}})},
 			{"Recargar", "", 64, buttonCtl(
-				[]string{"Recargar"}, []uint32{0xFF34373C},
+				[]string{"Recargar"}, []uint32{sColBtn},
 				[]func(){func() { cfg = loadConfig(); placeWindow(); invalidate(setHwnd) }})},
 			{"Cerrar el panel", "", 64, buttonCtl(
 				[]string{"Salir"}, []uint32{sColDanger},
@@ -739,22 +765,22 @@ func paintSettingsHeader(c *Canvas, w, s float32) {
 	}
 	hh := settingsHeaderH(s)
 	c.RoundRect(-2, -2, w+4, hh+2, 0, themeBG())
-	c.Line(16*s, hh-1, w-16*s, hh-1, 1, 0xFF2C2D31)
+	c.Line(16*s, hh-1, w-16*s, hh-1, 1, sColLine)
 	y := 22 * s
 	c.Text("Configuración", semiFont, 24*s, semiStyle, sColText, RectF{24 * s, y, w * 0.6, 34 * s}, AlignNear, AlignCenter)
 	{
 		bw, bh := 104*s, 36*s
 		br := RectF{w - 24*s - bw, y - 1*s, bw, bh}
-		col := uint32(0xFF34373C)
+		col := uint32(sColBtn)
 		if hit(br, closeSettings) {
-			col = lighten(col, 0.15)
+			col = gPress(col, 0.15)
 		}
 		c.RoundRect(br.X, br.Y, br.W, br.H, bh/2, col)
 		c.Text("Volver", semiFont, 14*s, semiStyle, sColText, br, AlignCenter, AlignCenter)
 	}
 	if setMsg != "" && time.Now().Before(setMsgUntil) {
 		// aviso temporal (por ejemplo "Respaldo guardado") junto al título
-		c.Text(setMsg, semiFont, 13*s, semiStyle, 0xFF81C784, RectF{w * 0.38, y, w*0.62 - 140*s, 34 * s}, AlignFar, AlignCenter)
+		c.Text(setMsg, semiFont, 13*s, semiStyle, gGreen, RectF{w * 0.38, y, w*0.62 - 140*s, 34 * s}, AlignFar, AlignCenter)
 	}
 	y += 46 * s
 	// pestañas (cada una es una página)
@@ -772,11 +798,11 @@ func paintSettingsHeader(c *Canvas, w, s float32) {
 			}
 			invalidate(hwnd)
 		})
-		col, tc := uint32(0xFF2A2C31), uint32(sColText)
+		col, tc := uint32(sColBtn2), uint32(sColText)
 		if i == settingsTab {
-			col, tc = sColAccent, 0xFFFFFFFF
+			col, tc = sColAccent, inkOn(sColAccent)
 		} else if pr {
-			col = lighten(col, 0.15)
+			col = gPress(col, 0.15)
 		}
 		c.RoundRect(r.X, r.Y, r.W, r.H, th/2, col)
 		c.Text(t, semiFont, 13.5*s, semiStyle, tc, r, AlignCenter, AlignCenter)
@@ -905,7 +931,7 @@ func paintSettingsPanel(c *Canvas) {
 	if vis := panelH - hh; setContent > vis {
 		bh := vis * vis / setContent
 		by := setScroll / (setContent - vis) * (vis - bh)
-		c.RoundRect(panelW-6*sc, oy+hh+by+3, 3*sc, bh-6, 2*sc, 0x50FFFFFF)
+		c.RoundRect(panelW-6*sc, oy+hh+by+3, 3*sc, bh-6, 2*sc, 0x80000000|sColOff&0xFFFFFF)
 	}
 }
 
@@ -1036,12 +1062,12 @@ func slotGrid(L *sLayout, bp, n, cols int, title string, removable bool) {
 		br := RectF{w - 16*s - bw, L.y, bw, bh}
 		pr := L.hit(br, func() { removeButtonPage(bp); afterSettingChange() })
 		if c != nil {
-			col := uint32(0xFF4A2C30)
+			col := uint32(sColDangerBg)
 			if pr {
-				col = lighten(col, 0.15)
+				col = gPress(col, 0.15)
 			}
 			c.RoundRect(br.X, br.Y, br.W, br.H, bh/2, col)
-			c.Text("Quitar página", semiFont, 12*s, semiStyle, 0xFFFFB4B4, br, AlignCenter, AlignCenter)
+			c.Text("Quitar página", semiFont, 12*s, semiStyle, sColDangerTx, br, AlignCenter, AlignCenter)
 		}
 	}
 	L.y += 34 * s
@@ -1063,21 +1089,21 @@ func slotGrid(L *sLayout, bp, n, cols int, title string, removable bool) {
 				// sobre la tarjeta grafito: botón un tono más claro con la pastilla de color
 				bg := uint32(gRaised)
 				if pr {
-					bg = lighten(bg, 0.12)
+					bg = gPress(bg, 0.12)
 				}
 				c.RoundRect(r.X, r.Y, r.W, r.H, 12*s, bg)
 				if img != nil {
 					chip := 40 * s
-					gChip(c, img, r.X+(r.W-chip)/2, r.Y+12*s, chip, col)
+					gChip(c, img, r.X+(r.W-chip)/2, r.Y+12*s, chip, col, slotCfg(bp, i).Color != "")
 				}
 				c.Text(label, semiFont, 12*s, semiStyle, gText, RectF{r.X + 6*s, r.Y + 58*s, r.W - 12*s, 26 * s}, AlignCenter, AlignCenter)
 				continue
 			}
 			col = themeTile(col)
 			if pr {
-				col = lighten(col, 0.15)
+				col = gPress(col, 0.15)
 			}
-			c.RoundRectGrad(r.X, r.Y, r.W, r.H, 12*s, lighten(col, 0.07), darken(col, 0.06))
+			c.RoundRectGrad(r.X, r.Y, r.W, r.H, 12*s, gPress(col, 0.07), darken(col, 0.06))
 			is := 40 * s
 			if img != nil {
 				c.DrawImage(img, r.X+(r.W-is)/2, r.Y+12*s, is, is)
@@ -1104,7 +1130,7 @@ func autoPagesSection(L *sLayout) {
 		for i, r := range cfg.AppPages {
 			i, r := i, r
 			rows = append(rows, sRow{r.Name, r.Exe, 64, buttonCtl(
-				[]string{pageName(r.Page), "Quitar"}, []uint32{0xFF34373C, sColDanger},
+				[]string{pageName(r.Page), "Quitar"}, []uint32{sColBtn, sColDanger},
 				[]func(){func() {
 					// tocar la página la cambia por la siguiente
 					cfg.AppPages[i].Page = r.Page%numPages() + 1
@@ -1128,7 +1154,7 @@ func autoPagesSection(L *sLayout) {
 				[]func(){func() { ruleSel = a; ruleStage = 2; afterSettingChange() }})})
 		}
 		rows = append(rows, sRow{"", "", 56, buttonCtl(
-			[]string{"Cancelar"}, []uint32{0xFF34373C},
+			[]string{"Cancelar"}, []uint32{sColBtn},
 			[]func(){func() { ruleStage = 0; afterSettingChange() }})})
 	case 2:
 		var labels []string
@@ -1137,12 +1163,12 @@ func autoPagesSection(L *sLayout) {
 		for p := 1; p <= numPages() && p <= 8; p++ {
 			p := p
 			labels = append(labels, itoa(p))
-			cols = append(cols, 0xFF34373C)
+			cols = append(cols, sColBtn)
 			fns = append(fns, func() { addAppPage(ruleSel, p); ruleStage = 0; afterSettingChange() })
 		}
 		rows = append(rows, sRow{"Página para " + ruleSel.Name, "1 Principal · 2 Botones · 3 Monitor · 4 Mezclador", 72, buttonCtl(labels, cols, fns)})
 		rows = append(rows, sRow{"", "", 56, buttonCtl(
-			[]string{"Cancelar"}, []uint32{0xFF34373C},
+			[]string{"Cancelar"}, []uint32{sColBtn},
 			[]func(){func() { ruleStage = 0; afterSettingChange() }})})
 	}
 	L.card(rows)

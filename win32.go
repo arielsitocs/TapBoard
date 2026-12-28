@@ -4,6 +4,9 @@ package main
 
 import (
 	"math"
+	"os"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -392,7 +395,23 @@ func migrateAutostart(exe string) {
 	pRegCloseKey.Call(hk)
 }
 
+// inStartupFolder: el .exe está en la carpeta Inicio, así que Windows ya lo abre.
+func inStartupFolder(exe string) bool {
+	return strings.EqualFold(filepath.Dir(exe), filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs\Startup`))
+}
+
+func removeRunEntry() {
+	var hk uintptr
+	if r, _, _ := pRegOpenKeyExW.Call(HKEY_CURRENT_USER, wstrPtr(runKey), 0, KEY_WRITE, uintptr(unsafe.Pointer(&hk))); r == 0 {
+		pRegDeleteValueW.Call(hk, wstrPtr(runValue))
+		pRegCloseKey.Call(hk)
+	}
+}
+
 func autostartEnabled() bool {
+	if exe, err := os.Executable(); err == nil && inStartupFolder(exe) {
+		return true
+	}
 	var hk uintptr
 	r, _, _ := pRegOpenKeyExW.Call(HKEY_CURRENT_USER, wstrPtr(runKey), 0, KEY_READ, uintptr(unsafe.Pointer(&hk)))
 	if r != 0 {
@@ -404,6 +423,12 @@ func autostartEnabled() bool {
 }
 
 func setAutostart(on bool, exe string) {
+	if inStartupFolder(exe) {
+		if !on {
+			toast("Para que no inicie, saca TapBoard.exe de la carpeta Inicio")
+		}
+		return
+	}
 	var hk uintptr
 	r, _, _ := pRegOpenKeyExW.Call(HKEY_CURRENT_USER, wstrPtr(runKey), 0, KEY_WRITE, uintptr(unsafe.Pointer(&hk)))
 	if r != 0 {

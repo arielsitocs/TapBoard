@@ -11,25 +11,6 @@ import (
 	"time"
 )
 
-const (
-	// Grises más claros que en el prototipo: en los mini monitores los tonos
-	// muy cercanos al negro se ven negros del todo.
-	gBG      = 0xFF0B0C0F
-	gSurface = 0xFF21252F
-	gRaised  = 0xFF2D3240
-	gTrack   = 0xFF383E4C
-	gText    = 0xFFEDEEF1
-	gMuted   = 0xFF8B909A
-	gAccent  = 0xFF9FAEFF
-	gInk     = 0xFF0B0C0F // texto sobre el acento
-	gRed     = 0xFFFF7B7B
-	gGreen   = 0xFF4FE38E
-)
-
-func isGrafito() bool { return cfg.Theme == "grafito" }
-
-func gRadius(r RectF) float32 { return min32(r.W, r.H) * 0.075 }
-
 // glyphs: ícono de línea equivalente a cada emoji. Si un nombre no está, se
 // usa la imagen de siempre.
 var glyphs = map[string]rune{
@@ -89,6 +70,13 @@ var glyphs = map[string]rune{
 	"artist_palette":               0xE790,
 }
 
+// hubGlyphs: emojis que solo tienen dibujo de línea en los íconos de Hub.
+var hubGlyphs = map[string]rune{
+	"rocket": 0xF101, "fire": 0xF102, "trophy": 0xF103, "brain": 0xF104,
+	"gem_stone": 0xF105, "party_popper": 0xF106, "card_index_dividers": 0xF108,
+	"television": 0xF10A, "cross_mark": 0xF10D, "hourglass_not_done": 0xF10C,
+}
+
 const (
 	glyphPause  = 0xE769
 	glyphMicOff = 0xEC54
@@ -98,6 +86,11 @@ const (
 func glyphOf(img *Image) (rune, bool) {
 	if img == nil || img.name == "" {
 		return 0, false
+	}
+	if isHub() {
+		if g, ok := hubGlyphs[img.name]; ok {
+			return g, true
+		}
 	}
 	g, ok := glyphs[img.name]
 	return g, ok
@@ -109,6 +102,12 @@ func gIcon(c *Canvas, img *Image, g rune, x, y, s float32, col uint32) {
 	if g == 0 {
 		if gg, ok := glyphOf(img); ok {
 			g = gg
+		}
+	}
+	if g != 0 && isHub() {
+		if v, ok := vecIcons[g]; ok {
+			c.vecIcon(v, x, y, s, col)
+			return
 		}
 	}
 	if g != 0 {
@@ -124,9 +123,9 @@ func gIcon(c *Canvas, img *Image, g rune, x, y, s float32, col uint32) {
 func gCard(c *Canvas, i int, bg uint32) RectF {
 	r := visualRect(i)
 	if pa := pressAnim[i]; pa > 0.01 {
-		bg = lighten(bg, 0.17*pa) // al tocar se aclara (y se hunde, ver visualRect)
+		bg = gPress(bg, 0.17*pa) // al tocar se aclara (y se hunde, ver visualRect)
 	}
-	c.RoundRect(r.X, r.Y, r.W, r.H, gRadius(r), bg)
+	gPanel(c, r, gRadius(r), bg)
 	drawRipples(c, i, r, gRadius(r))
 	return r
 }
@@ -356,8 +355,8 @@ func gMediaHeader(c *Canvas, r RectF, rightLimit float32) {
 		c.Circle(px0+(px1-px0)*frac, py, th*1.5, gText)
 	}
 	// tiempos a cada lado de la barra
-	c.Text(fmtTime(pos), textFont, ts, FontStyleRegular, 0xFFA3A9B6, RectF{tx, py - ts, px0 - tx - ts*0.4, ts * 2}, AlignNear, AlignCenter)
-	c.Text(fmtTime(media.End), textFont, ts, FontStyleRegular, 0xFFA3A9B6, RectF{px1 + ts*0.4, py - ts, r.X + r.W - p - px1 - ts*0.4, ts * 2}, AlignFar, AlignCenter)
+	c.Text(fmtTime(pos), textFont, ts, FontStyleRegular, gSoft, RectF{tx, py - ts, px0 - tx - ts*0.4, ts * 2}, AlignNear, AlignCenter)
+	c.Text(fmtTime(media.End), textFont, ts, FontStyleRegular, gSoft, RectF{px1 + ts*0.4, py - ts, r.X + r.W - p - px1 - ts*0.4, ts * 2}, AlignFar, AlignCenter)
 	_ = p
 }
 
@@ -421,12 +420,27 @@ func gPastel(col uint32) uint32 {
 
 const gChipInk = 0xFFFFFFFF // ícono sobre la pastilla de color
 
+func gChipRad(chip float32) float32 {
+	if isHub() {
+		return chip * 0.17
+	}
+	return chip * 0.18
+}
+
 // gPreviewCard: vista previa del botón en el editor, igual que en el panel.
-func gPreviewCard(c *Canvas, r RectF, img *Image, label, sub string, col uint32) {
-	c.RoundRect(r.X, r.Y, r.W, r.H, min32(r.W, r.H)*0.075, gSurface)
+func gPreviewCard(c *Canvas, r RectF, img *Image, label, sub string, col uint32, custom bool) {
+	if isHub() {
+		b := BotonP2{}
+		if custom {
+			b.Color = "#"
+		}
+		hubSlot(c, r, 0, b, img, label, sub, r.H*0.2, r.H*0.125, col)
+		return
+	}
+	gPanel(c, r, gRadius(r), gSurface)
 	base := min32(r.W, r.H)
 	p := base * 0.11
-	gChip(c, img, r.X+p, r.Y+p, base*0.3, col)
+	gChip(c, img, r.X+p, r.Y+p, base*0.3, col, custom)
 	fs := base * 0.1
 	ss := base * 0.068
 	y := r.Y + r.H - p - ss*1.4
@@ -437,33 +451,37 @@ func gPreviewCard(c *Canvas, r RectF, img *Image, label, sub string, col uint32)
 // gOptionTile: una opción de la cuadrícula del editor.
 func gOptionTile(c *Canvas, r RectF, s float32, img *Image, label string, col uint32, sel, pressed bool) {
 	bg := uint32(gSurface)
-	if sel {
-		bg = gRaised
+	if sel && !isHub() {
+		bg = gRaised // en Hub basta el borde; así no se pierde la pastilla
 	}
 	if pressed {
-		bg = lighten(bg, 0.12)
+		bg = gPress(bg, 0.12)
 	}
 	rad := 14 * s
-	c.RoundRect(r.X, r.Y, r.W, r.H, rad, bg)
+	gPanel(c, r, rad, bg)
 	if sel {
 		c.RoundRectStroke(r.X+1, r.Y+1, r.W-2, r.H-2, rad, 2.5*s, gAccent)
 	}
 	chip := 40 * s
 	if img != nil {
-		gChip(c, img, r.X+(r.W-chip)/2, r.Y+12*s, chip, col)
+		gChip(c, img, r.X+(r.W-chip)/2, r.Y+12*s, chip, col, false)
 	}
 	c.TextWrap(label, textFont, 12*s, FontStyleRegular, gText, RectF{r.X + 6*s, r.Y + 58*s, r.W - 12*s, 36 * s}, AlignCenter, AlignNear)
 }
 
 // gChip: pastilla de color con el ícono de línea adentro (o la imagen de la
 // app sobre gris si no hay glifo).
-func gChip(c *Canvas, img *Image, x, y, chip float32, col uint32) {
+func gChip(c *Canvas, img *Image, x, y, chip float32, col uint32, custom bool) {
 	if _, ok := glyphOf(img); ok {
-		c.RoundRect(x, y, chip, chip, chip*0.18, gPastel(col))
+		bg, ink := gPastel(col), uint32(gChipInk)
+		if isHub() && !custom {
+			bg, ink = gRaised, gText // neutra, como se ve en el panel
+		}
+		c.RoundRect(x, y, chip, chip, gChipRad(chip), bg)
 		is := chip * 0.5
-		gIcon(c, img, 0, x+(chip-is)/2, y+(chip-is)/2, is, gChipInk)
+		gIcon(c, img, 0, x+(chip-is)/2, y+(chip-is)/2, is, ink)
 	} else if img != nil {
-		c.RoundRect(x, y, chip, chip, chip*0.18, gRaised)
+		c.RoundRect(x, y, chip, chip, gChipRad(chip), gRaised)
 		is := chip * 0.66
 		c.drawImageHQ(img, x+(chip-is)/2, y+(chip-is)/2, is, is)
 	}
@@ -474,6 +492,10 @@ func gSlot(c *Canvas, bp, s int, img *Image, caption string, col uint32) {
 	id := slotID(bp, s)
 	b := slotCfg(bp, s)
 	empty := b.Tipo == "action" && b.Accion == "empty" && b.Nombre == ""
+	if isHub() {
+		hubSlotTile(c, id, b, img, caption, col)
+		return
+	}
 	iconCol := uint32(gText)
 	if b.Tipo == "action" && b.Accion == "shutdown" {
 		iconCol = gRed
@@ -492,19 +514,21 @@ func gSlot(c *Canvas, bp, s int, img *Image, caption string, col uint32) {
 	p := base * 0.095
 	if empty {
 		is := base * 0.14
-		gIcon(c, nil, glyphAdd, r.X+(r.W-is)/2, r.Y+(r.H-is)/2, is, 0xFF4A4F59)
+		gIcon(c, nil, glyphAdd, r.X+(r.W-is)/2, r.Y+(r.H-is)/2, is, gFaint)
 		return
 	}
 	// ícono dentro de una pastilla con el color del botón
 	chip := base * 0.27
-	tint := gPastel(col)
+	tint, chipInk := gPastel(col), uint32(gChipInk)
+	if isHub() && b.Color == "" {
+		tint, chipInk = gRaised, iconCol
+	}
 	if _, ok := glyphOf(img); ok {
-		c.RoundRect(r.X+p, r.Y+p, chip, chip, chip*0.18, tint)
+		c.RoundRect(r.X+p, r.Y+p, chip, chip, gChipRad(chip), tint)
 		is := chip * 0.5
-		ic := uint32(gChipInk)
-		gIcon(c, img, 0, r.X+p+(chip-is)/2, r.Y+p+(chip-is)/2, is, ic)
+		gIcon(c, img, 0, r.X+p+(chip-is)/2, r.Y+p+(chip-is)/2, is, chipInk)
 	} else if img != nil {
-		c.RoundRect(r.X+p, r.Y+p, chip, chip, chip*0.18, gRaised)
+		c.RoundRect(r.X+p, r.Y+p, chip, chip, gChipRad(chip), gRaised)
 		is := chip * 0.66
 		c.drawImageHQ(img, r.X+p+(chip-is)/2, r.Y+p+(chip-is)/2, is, is)
 	}
@@ -513,7 +537,7 @@ func gSlot(c *Canvas, bp, s int, img *Image, caption string, col uint32) {
 		fs := base * 0.04
 		bw, bh := fs*7.2, fs*2.3
 		bx, by := r.X+r.W-p-bw, r.Y+p
-		c.RoundRectStroke(bx+0.5, by+0.5, bw-1, bh-1, bh*0.35, 1, 0xFF454A54)
+		c.RoundRectStroke(bx+0.5, by+0.5, bw-1, bh-1, bh*0.35, 1, gLine)
 		c.Text("MANTENER", semiFont, fs, semiStyle, gMuted, RectF{bx, by, bw, bh}, AlignCenter, AlignCenter)
 	}
 	// nombre y tipo abajo a la izquierda
