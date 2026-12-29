@@ -735,7 +735,7 @@ func layoutSettings(c *Canvas, w, s float32) float32 {
 				}})},
 			{"Recargar", "", 64, buttonCtl(
 				[]string{"Recargar"}, []uint32{sColBtn},
-				[]func(){func() { cfg = loadConfig(); placeWindow(); invalidate(setHwnd) }})},
+				[]func(){func() { reloadConfig(); invalidate(setHwnd) }})},
 			{"Cerrar el panel", "", 64, buttonCtl(
 				[]string{"Salir"}, []uint32{sColDanger},
 				[]func(){func() { pPostQuitMessage.Call(0) }})},

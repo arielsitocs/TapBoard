@@ -294,7 +294,7 @@ func gPaintMonitor(c *Canvas, s PCStats) {
 		up = fmt.Sprintf("%d d %d h", h/24, h%24)
 	}
 	now := time.Now()
-	dias := []string{"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"}
+	dias := []string{"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}
 	meses := []string{"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"}
 	gStatCard(c, gMonRect(5, top), gStat{name: "Sistema", right: fmt.Sprintf("%s %d de %s", dias[now.Weekday()], now.Day(), meses[now.Month()-1]),
 		value: now.Format("15:04"), line: "Encendido hace " + up, barFrac: -1, col: gColSys, gauge: -1})

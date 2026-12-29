@@ -21,6 +21,11 @@ func TestUIFont(t *testing.T) {
 	if uiColl == 0 {
 		t.Fatal("Windows no aceptó la fuente")
 	}
+	for _, n := range []string{uiFont, uiFontSemi, uiFontLight} {
+		if (&Canvas{}).family(n) == 0 {
+			t.Errorf("no se encuentra %q", n)
+		}
+	}
 }
 
 func TestVecIcons(t *testing.T) {

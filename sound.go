@@ -17,10 +17,6 @@ var (
 	clickWav = tapSound{clickHz: 2200, clickQ: 1.0, clickTau: 0.0006, clickAmt: 0.06,
 		f0: 380, f1: 260, pitchTau: 0.0025, bodyTau: 0.0055,
 		partial: 1.5, partialTau: 0.003, partialAmt: 0.08, dur: 0.03, gain: 0.32, drive: 1.1}.render()
-	// cambio de página: más grave y largo, para que se distinga del toque
-	pageWav = tapSound{clickHz: 2200, clickQ: 1.0, clickTau: 0.002, clickAmt: 0.14,
-		f0: 300, f1: 150, pitchTau: 0.007, bodyTau: 0.024,
-		partial: 2.0, partialTau: 0.008, partialAmt: 0.12, dur: 0.1, gain: 0.22, drive: 1.3}.render()
 )
 
 // tapSound: golpe corto generado en memoria. Un chasquido de ruido filtrado en

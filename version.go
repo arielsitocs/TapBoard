@@ -2,7 +2,7 @@
 
 package main
 
-const appVersion = "4.0.0"
+const appVersion = "4.1.0"
 
 var (
 	pGetClassNameW   = user32.NewProc("GetClassNameW")

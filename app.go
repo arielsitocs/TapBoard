@@ -33,11 +33,12 @@ const (
 	tPlaylists // botón de playlists en la tarjeta de música (junto al engranaje)
 	tStats     // resumen del PC (solo Hub)
 	tClock     // hora en la barra superior (solo Hub)
+	tMode      // claro / oscuro, junto a la hora (solo Hub)
 	tCount
 )
 
 // isCardButton: botones chicos que van encima de la tarjeta de música.
-func isCardButton(i int) bool { return i == tGear || i == tPlaylists || i == tStats || i == tClock }
+func isCardButton(i int) bool { return i == tGear || i == tPlaylists || i == tStats || i == tClock || i == tMode }
 
 type tileDef struct {
 	page, col, row, cspan int
@@ -156,7 +157,7 @@ func layout(w, h float32) {
 		}
 		return
 	}
-	tiles[tStats], tiles[tClock] = RectF{}, RectF{}
+	tiles[tStats], tiles[tClock], tiles[tMode] = RectF{}, RectF{}, RectF{}
 	pad = h * 0.015 // espacio entre botones
 	if p := w * 0.0095; p < pad {
 		pad = p
@@ -212,7 +213,7 @@ func hitTest(x, y int32) int {
 					return tabBase + p
 				}
 			}
-			for _, i := range []int{tGear, tClock} {
+			for _, i := range []int{tGear, tClock, tMode} {
 				if r := tiles[i]; fx >= r.X && fx < r.X+r.W+pad {
 					return i
 				}
@@ -1316,6 +1317,8 @@ func activate(t int) {
 		startAnim()
 	case tClock:
 		openTimer()
+	case tMode:
+		toggleHubMode()
 	}
 	invalidate(hwnd)
 }
@@ -1533,9 +1536,7 @@ func showMenu() {
 		pShellExecuteW.Call(0, wstrPtr("open"), wstrPtr("notepad.exe"), wstrPtr(`"`+configPath()+`"`), 0, SW_SHOWNORMAL)
 		return
 	case cmdReload:
-		cfg = loadConfig()
-		applyIconSet()
-		placeWindow()
+		reloadConfig()
 	case cmdAutostart:
 		exe, _ := os.Executable()
 		setAutostart(!autostartEnabled(), exe)
@@ -1877,6 +1878,10 @@ func main() {
 	go cleanupOldExe()
 	if justUpdated() {
 		toast("TapBoard actualizado a v" + appVersion)
+	}
+	if configBroken {
+		toast("config.json tenía un error: guardé una copia en config.con-error.json")
+		toastUntil = time.Now().Add(12 * time.Second)
 	}
 	maybeShowWhatsNew()
 	go appsWorker()

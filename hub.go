@@ -69,6 +69,7 @@ func hubLayout(w, h float32) {
 	tiles[tGear] = RectF{w - pad - gb, (top - gb) / 2, gb, gb}
 	cwk := top * 1.9
 	tiles[tClock] = RectF{w - pad - gb - pad*0.6 - cwk, (top - gb) / 2, cwk, gb}
+	tiles[tMode] = RectF{tiles[tClock].X - pad*0.6 - gb, (top - gb) / 2, gb, gb}
 }
 
 func hubPad() float32 { return hubMusic.H * 0.05 }
@@ -185,12 +186,55 @@ func paintHubBar(c *Canvas) {
 		c.Text(time.Now().Format("15:04"), textFont, fs*1.12, FontStyleBold, gText, RectF{ck.X + ck.H*0.7, ck.Y, ck.W - ck.H*0.85, ck.H}, AlignCenter, AlignCenter)
 	}
 
+	// claro / oscuro: muestra el modo al que se cambia
+	md := tiles[tMode]
+	bg := tag
+	if pressed == tMode {
+		bg = gPress(bg, 0.15)
+	}
+	c.RoundRect(md.X, md.Y, md.W, md.H, md.H/2, bg)
+	mg := rune(glyphSun)
+	if hubLight {
+		mg = glyphs["crescent_moon"]
+	}
+	ms := md.H * 0.44
+	gIcon(c, nil, mg, md.X+(md.W-ms)/2, md.Y+(md.H-ms)/2, ms, gText)
+
 	gr := tiles[tGear]
 	if pressed == tGear {
 		c.RoundRect(gr.X, gr.Y, gr.W, gr.H, gRadius(gr), gPress(gBG, 0.12))
 	}
 	is := gr.H * 0.5
 	gIcon(c, nil, 0xE713, gr.X+(gr.W-is)/2, gr.Y+(gr.H-is)/2, is, gText)
+}
+
+const glyphSun = 0xE706
+
+// el sol: un círculo y ocho rayos
+func init() {
+	var disc []PointF
+	for i := 0; i <= 32; i++ {
+		a := float64(i) * math.Pi / 16
+		disc = append(disc, PointF{12 + 4*float32(math.Cos(a)), 12 + 4*float32(math.Sin(a))})
+	}
+	sun := [][]PointF{disc}
+	for i := 0; i < 8; i++ {
+		a := float64(i) * math.Pi / 4
+		x, y := float32(math.Cos(a)), float32(math.Sin(a))
+		sun = append(sun, []PointF{{12 + 7.6*x, 12 + 7.6*y}, {12 + 10*x, 12 + 10*y}})
+	}
+	vecIcons[glyphSun] = sun
+}
+
+// toggleHubMode cambia entre claro y oscuro. Si estaba en automático, queda fijo
+// en el modo elegido (se vuelve a automático en Configuración → Pantalla).
+func toggleHubMode() {
+	cfg.Theme = "hublight"
+	if hubLight {
+		cfg.Theme = "hubdark"
+	}
+	applyIconSet()
+	afterSettingChange()
 }
 
 // ---------------------------------------------------------------- tarjetas
@@ -235,10 +279,14 @@ func hubIcon(c *Canvas, r RectF, is float32, img *Image, g rune, col uint32) {
 	gIcon(c, img, g, x, y, is, col)
 }
 
+// hubTitleK: alto del título respecto del ícono de la misma tarjeta.
+const hubTitleK = 0.54
+
 // hubInfo: título y estado tenue abajo a la izquierda.
-func hubInfo(c *Canvas, r RectF, title, sub string, fs float32, col uint32) {
+func hubInfo(c *Canvas, r RectF, title, sub string, is, fs float32, col uint32) {
 	p := hubPadX()
 	ss := fs * 0.72
+	fs = is * hubTitleK // el título va con su ícono; el estado conserva su tamaño
 	y := r.Y + r.H - p*0.85 - fs*1.3
 	if sub != "" {
 		y -= ss * 1.4
@@ -275,7 +323,7 @@ func paintHubHome(c *Canvas) {
 	if t := flashText(tHeadphones); t != "" {
 		name = t
 	}
-	hubInfo(c, r, name, "Salida", panelH*0.036, gText)
+	hubInfo(c, r, name, "Salida", panelH*0.048, panelH*0.036, gText)
 	is := panelH * 0.034
 	gIcon(c, nil, 0xE8AB, r.X+r.W-hubPadX()-is, r.Y+hubPadX()+panelH*0.025-is/2, is, gMuted) // cambiar
 
@@ -292,7 +340,7 @@ func hubSwitchTile(c *Canvas, id int, g rune, label, value string, on bool) {
 		col = gRed
 	}
 	hubIcon(c, r, panelH*0.048, nil, g, col)
-	hubInfo(c, r, value, label, panelH*0.036, col)
+	hubInfo(c, r, value, label, panelH*0.048, panelH*0.036, col)
 	// interruptor, a la altura del ícono
 	th := panelH * 0.04
 	tw := th * 1.75
@@ -423,7 +471,7 @@ func paintHubMusic(c *Canvas) {
 		c.Circle(tx+ls*0.42, pl.Y+pl.H/2, ls*0.3, col)
 		c.Text(app+" · "+state, semiFont, ls, semiStyle, gSoft, RectF{tx + ls*1.0, pl.Y, pl.X - tx - ls*2, pl.H}, AlignNear, AlignCenter)
 	}
-	fs := m.H * 0.082
+	fs := m.H * 0.065
 	ty := pl.Y + pl.H + m.H*0.025
 	tw := m.X + m.W - p - tx
 	lines := float32(1)
@@ -528,7 +576,7 @@ func hubSlot(c *Canvas, r RectF, press float32, b BotonP2, img *Image, title, su
 		g = hubActionIcon[b.Accion]
 	}
 	hubIcon(c, r, is, img, g, ink)
-	hubInfo(c, r, title, sub, fs, gText)
+	hubInfo(c, r, title, sub, is, fs, gText)
 	if h := b.Hold; h != nil && h.Tipo != "" {
 		p := hubPadX()
 		c.Circle(r.X+r.W-p, r.Y+p*1.1, panelH*0.0055, gAccent) // tiene segunda acción
@@ -559,7 +607,7 @@ func hubSlotTile(c *Canvas, id int, b BotonP2, img *Image, title string, col uin
 		if b.Tipo == "hotkey" && b.Nombre != "" {
 			sub = b.Keys
 		}
-		hubSlot(c, r, press, b, img, title, sub, panelH*0.066, panelH*0.04, col)
+		hubSlot(c, r, press, b, img, title, sub, panelH*0.058, panelH*0.04, col)
 	}
 	drawRipples(c, id, r, gRadius(r))
 }

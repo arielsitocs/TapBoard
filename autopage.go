@@ -63,13 +63,16 @@ func checkAutoPage() {
 	if exe == "" || exe == autoLastExe {
 		return
 	}
+	// no interrumpir si el usuario está usando el panel: se reintenta cuando termine
+	// (en reposo sí se cambia: al despertar ya está en la página correcta)
+	if settingsOpen || pickerOpen || historyOpen || plOpen || reorderID >= 0 || swiping || vswiping || dragging {
+		return
+	}
 	autoLastExe = exe
-	// no interrumpir si el usuario está usando el panel
-	busy := settingsOpen || pickerOpen || historyOpen || plOpen || reorderID >= 0 || swiping || vswiping || dragging || idle
 	r, ok := ruleFor(exe)
 	if ok {
 		p := r.Page - 1
-		if p < 0 || p >= numPages() || busy {
+		if p < 0 || p >= numPages() {
 			return
 		}
 		if !autoActive {
@@ -85,7 +88,7 @@ func checkAutoPage() {
 	if autoActive {
 		autoActive = false
 		// volver solo si el usuario no se movió de la página automática
-		if page == autoPage && !busy && autoReturnTo < numPages() {
+		if page == autoPage && autoReturnTo < numPages() {
 			page = autoReturnTo
 			startAnim()
 		}

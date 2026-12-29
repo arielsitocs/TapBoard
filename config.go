@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ type Config struct {
 	WhatsAppTexto     bool        `json:"whatsAppShowMessage"`
 	Botones           []BotonP2   `json:"buttons"`
 	Sonidos           bool        `json:"tapSound"`
-	Toque             string      `json:"tapStyle,omitempty"` // "" = gota
+	Toque             string      `json:"tapStyle,omitempty"` // "" = tecla
 	PaginasExtra      [][]BotonP2 `json:"extraPages"`
 	MainButtons       []BotonP2   `json:"mainButtons"`
 	Theme             string      `json:"theme"`
@@ -62,7 +63,14 @@ func configDir() string {
 
 func configPath() string { return filepath.Join(configDir(), "config.json") }
 
+// configBroken: el último config.json leído tenía un error. El archivo original
+// queda copiado en brokenConfigPath para poder rescatarlo.
+var configBroken bool
+
+func brokenConfigPath() string { return filepath.Join(configDir(), "config.con-error.json") }
+
 func loadConfig() Config {
+	configBroken = false
 	cfg := defaultConfig()
 	b, err := os.ReadFile(configPath())
 	if err != nil {
@@ -73,9 +81,12 @@ func loadConfig() Config {
 		}
 	}
 	if err != nil {
-		saveConfig(cfg)
+		if os.IsNotExist(err) { // si existe pero no se pudo leer, no se pisa
+			saveConfig(cfg)
+		}
 		return cfg
 	}
+	b = bytes.TrimPrefix(b, []byte("\xEF\xBB\xBF")) // marca que agregan algunos editores
 	cfg.Botones = nil // evitar que se mezclen con los valores por defecto
 	cfg.MainButtons = nil
 	bad := json.Unmarshal(migrateConfig(b), &cfg) != nil
@@ -93,7 +104,10 @@ func loadConfig() Config {
 	for len(cfg.Botones) < 8 {
 		cfg.Botones = append(cfg.Botones, defaultBotones()[len(cfg.Botones)])
 	}
-	if !bad {
+	if bad {
+		configBroken = true
+		_ = os.WriteFile(brokenConfigPath(), b, 0o644)
+	} else {
 		saveConfig(cfg) // agrega opciones nuevas y quita las antiguas
 	}
 	return cfg
@@ -102,6 +116,12 @@ func loadConfig() Config {
 func saveConfig(cfg Config) {
 	_ = os.MkdirAll(configDir(), 0o755)
 	b, _ := json.MarshalIndent(cfg, "", "  ")
+	// se escribe aparte y se renombra: un corte de luz no deja el archivo a medias
+	tmp := configPath() + ".tmp"
+	if os.WriteFile(tmp, b, 0o644) == nil && os.Rename(tmp, configPath()) == nil {
+		return
+	}
+	_ = os.Remove(tmp)
 	_ = os.WriteFile(configPath(), b, 0o644)
 }
 

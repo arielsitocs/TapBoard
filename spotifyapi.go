@@ -15,6 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -234,6 +235,11 @@ func disconnectSpotify() {
 	toast("Spotify desconectado")
 }
 
+// errSpExpired: Spotify ya no acepta el token guardado; hay que volver a conectar.
+var errSpExpired = errors.New("sesión de Spotify vencida")
+
+const spExpiredMsg = "La sesión de Spotify venció: vuelve a conectarla en Configuración"
+
 type spToken struct {
 	Access  string `json:"access_token"`
 	Refresh string `json:"refresh_token"`
@@ -249,6 +255,9 @@ func spTokenRequest(form url.Values) (spToken, error) {
 		return t, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == 400 || resp.StatusCode == 401 {
+		return t, errSpExpired
+	}
 	if resp.StatusCode != 200 {
 		return t, fmt.Errorf("token: %d", resp.StatusCode)
 	}
@@ -341,8 +350,8 @@ func refreshSpotifyLists(force bool) {
 			Name string `json:"display_name"`
 		}
 		if code, err := spAPI("GET", "/me", nil, &me); err != nil || code != 200 {
-			if code == 401 || code == 403 {
-				spCh <- func() { toast("Vuelve a conectar Spotify") }
+			if code == 401 || code == 403 || errors.Is(err, errSpExpired) {
+				spCh <- func() { toast(spExpiredMsg) }
 			}
 			return
 		}
@@ -440,6 +449,11 @@ func spotifyPlay(p Playlist) bool {
 		}
 		if code == 403 {
 			spCh <- func() { toast("Para reproducir desde TapBoard hace falta Spotify Premium") }
+			return
+		}
+		if code == 401 || errors.Is(err, errSpExpired) {
+			pShellExecuteW.Call(0, wstrPtr("open"), wstrPtr(p.uri()), 0, 0, SW_SHOWNORMAL)
+			spCh <- func() { toast(spExpiredMsg) }
 			return
 		}
 		// sin dispositivo activo: abrir Spotify y esperar a que aparezca

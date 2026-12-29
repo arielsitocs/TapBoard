@@ -1,9 +1,9 @@
-Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
 
-ui-regular.ttf and ui-semi.ttf are Latin subsets of Inter (400 and 600) with
-slightly tighter spacing. ui-light.ttf is a static instance (weight 200) of
-Geist. All are renamed "TB Sans" for use in TapBoard.
+ui-regular.ttf and ui-semi.ttf are Plus Jakarta Sans Regular and SemiBold,
+unmodified. ui-light.ttf is a static instance (weight 200) of Geist, renamed
+"TB Sans Light" for use in TapBoard.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

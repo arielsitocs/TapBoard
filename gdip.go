@@ -4,7 +4,6 @@ package main
 
 import (
 	"os"
-	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -198,7 +197,7 @@ func (c *Canvas) family(name string) uintptr {
 	}
 	var f uintptr
 	coll := uintptr(0)
-	if strings.HasPrefix(name, uiFont) {
+	if isUIFont(name) {
 		coll = uiColl
 	}
 	gCreateFontFamilyFromName.Call(wstrPtr(name), coll, uintptr(unsafe.Pointer(&f)))
@@ -254,8 +253,8 @@ func (c *Canvas) text(s, familyName string, sizePx float32, style int, argb uint
 		return
 	}
 	familyName, style = resolveFont(s, familyName, style)
-	if vAlign == AlignCenter && strings.HasPrefix(familyName, uiFont) {
-		rc.Y += sizePx * 0.045 // centrada a la vista con los íconos
+	if vAlign == AlignCenter && isUIFont(familyName) {
+		rc.Y += sizePx * uiNudge(familyName) // centrada a la vista con los íconos
 	}
 	fam := c.family(familyName)
 	if fam == 0 {
@@ -280,7 +279,7 @@ func (c *Canvas) text(s, familyName string, sizePx float32, style int, argb uint
 		return
 	}
 	fmtH := uintptr(0)
-	if strings.HasPrefix(familyName, uiFont) {
+	if isUIFont(familyName) {
 		fmtH = tightFormat(flags, hAlign, vAlign)
 		rc.X += sizePx / 6
 		rc.W -= sizePx / 3

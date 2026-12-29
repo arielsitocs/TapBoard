@@ -4,6 +4,7 @@ package main
 // notificaciones de Windows (wpndatabase.db).
 
 import (
+	"fmt"
 	"html"
 	"regexp"
 	"strings"
@@ -122,7 +123,14 @@ func isWhatsApp(s string) bool {
 
 // readWhatsApp devuelve las notificaciones de WhatsApp con ArrivalTime > since
 // (ordenadas de más antigua a más nueva) y el ArrivalTime máximo encontrado.
-func readWhatsApp(path string, since int64) ([]Notif, int64, error) {
+func readWhatsApp(path string, since int64) (list []Notif, last int64, err error) {
+	// Windows puede estar escribiendo la base mientras se lee: con una página a
+	// medias el lector falla, y quien llama reintenta en vez de cerrarse la app.
+	defer func() {
+		if r := recover(); r != nil {
+			list, last, err = nil, since, fmt.Errorf("base de notificaciones a medio escribir: %v", r)
+		}
+	}()
 	db, err := openSQLite(path)
 	if err != nil {
 		return nil, since, err

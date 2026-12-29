@@ -63,11 +63,14 @@ func TestHubHit(t *testing.T) {
 	setHub(t, 1024, 600)
 	tabRects = []RectF{{380, 12, 110, 44}, {490, 12, 48, 44}, {538, 12, 48, 44}, {586, 12, 48, 44}}
 	mid := func(r RectF) (int32, int32) { return int32(r.X + r.W/2), int32(r.Y + r.H/2) }
-	for _, id := range append([]int{tSpeaker, tMic, tHeadphones, tStats, tPrev, tPlay, tNext, tPlaylists, tVolume, tGear, tClock}, mainIDs...) {
+	for _, id := range append([]int{tSpeaker, tMic, tHeadphones, tStats, tPrev, tPlay, tNext, tPlaylists, tVolume, tGear, tClock, tMode}, mainIDs...) {
 		x, y := mid(tiles[id])
 		if got := hitTest(x, y); got != id {
 			t.Errorf("control %d: responde %d", id, got)
 		}
+	}
+	if a, b := tiles[tMode], tiles[tClock]; a.X+a.W > b.X {
+		t.Error("el botón claro/oscuro tapa la hora")
 	}
 	for p, r := range tabRects {
 		x, y := mid(r)

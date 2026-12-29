@@ -2,7 +2,7 @@
 
 package main
 
-// Letra del tema Hub, incluida en el .exe: Inter, y Geist Light para el reloj de
+// Letra del tema Hub, incluida en el .exe: Plus Jakarta Sans, y Geist Light para el reloj de
 // reposo (ambas SIL OFL 1.1, ver fonts/OFL.txt), y dibujo de los íconos de línea (Lucide, ver icons_vec.go).
 
 import (
@@ -11,7 +11,25 @@ import (
 	"unsafe"
 )
 
-const uiFont = "TB Sans"
+const (
+	uiFont      = "Plus Jakarta Sans"
+	uiFontSemi  = "Plus Jakarta Sans SemiBold"
+	uiFontLight = "TB Sans Light" // Geist
+)
+
+// isUIFont: ¿es una de las letras incluidas en el .exe?
+func isUIFont(name string) bool {
+	return strings.HasPrefix(name, uiFont) || name == uiFontLight
+}
+
+// uiNudge corrige la altura para que las mayúsculas queden centradas a la vista:
+// Plus Jakarta Sans ya viene más abajo en su línea que Geist.
+func uiNudge(name string) float32 {
+	if name == uiFontLight {
+		return 0.045
+	}
+	return -0.012
+}
 
 //go:embed fonts/ui-light.ttf
 var ttfLight []byte
@@ -47,17 +65,17 @@ func loadUIFonts() {
 	uiColl = coll
 }
 
-// resolveFont cambia Segoe UI por Inter en el tema Hub. Si el texto trae letras
-// que Inter no tiene (japonés, cirílico, emojis…) se queda con la de Windows.
+// resolveFont cambia Segoe UI por Plus Jakarta Sans en el tema Hub. Si el texto trae letras
+// que no tiene (japonés, cirílico, emojis…) se queda con la de Windows.
 func resolveFont(s, family string, style int) (string, int) {
 	if uiColl == 0 || !isHub() || !strings.HasPrefix(family, "Segoe UI") || !uiCovers(s) {
 		return family, style
 	}
 	switch {
 	case strings.Contains(family, "Semil") || strings.HasSuffix(family, "Light"):
-		return uiFont + " Light", FontStyleRegular
+		return uiFontLight, FontStyleRegular
 	case style == FontStyleBold || strings.Contains(family, "Semib"):
-		return uiFont + " Semi", FontStyleRegular
+		return uiFontSemi, FontStyleRegular
 	}
 	return uiFont, style
 }

@@ -101,4 +101,4 @@ En cualquier otra rama, cada push compila un `.exe` de prueba que queda en la pe
 
 ## Licencia
 
-MIT. Los emojis son [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT), los íconos de línea son de [Lucide](https://lucide.dev) (ISC) y la letra es [Inter](https://github.com/rsms/inter), con [Geist](https://github.com/vercel/geist-font) en el reloj de reposo (OFL 1.1).
+MIT. Los emojis son [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT), los íconos de línea son de [Lucide](https://lucide.dev) (ISC) y la letra es [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), con [Geist](https://github.com/vercel/geist-font) en el reloj de reposo (OFL 1.1).

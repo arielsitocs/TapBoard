@@ -20,15 +20,22 @@ type tapVoice struct {
 }
 
 var (
-	tapKeys   = []string{"gota", "tic", "madera", "grave"}
-	tapLabels = []string{"Gota", "Tic", "Madera", "Grave"}
+	tapKeys   = []string{"tecla", "tic", "madera", "grave"}
+	tapLabels = []string{"Tecla", "Tic", "Madera", "Grave"}
 	clickTake int
 
-	// gota: burbuja corta que sube de tono
-	gotaVoice = tapVoice{
-		modes: []tapMode{{880, 1, 0.012}, {1760, 0.06, 0.005}},
-		bend:  -0.52, bendTau: 0.011, attack: 0.0025,
-		dur: 0.07, gain: 0.26}
+	// tecla: click de teclado mecánico silencioso. Manda el roce del contacto, corto
+	// y amortiguado; debajo, un cuerpo leve de tonos que no son múltiplos entre sí
+	teclaVoice = tapVoice{
+		modes:  []tapMode{{327, 0.35, 0.007}, {873, 0.55, 0.0034}, {1640, 0.3, 0.0018}, {2870, 0.1, 0.0009}},
+		attack: 0.0005, noise: 1.7, noiseTau: 0.0024, lp: 3300,
+		dur: 0.045, gain: 0.25}
+	// cambio de página: el mismo click, más grave y un poco más largo
+	paginaVoice = tapVoice{
+		modes:  []tapMode{{214, 0.5, 0.012}, {561, 0.45, 0.006}, {1130, 0.15, 0.0025}},
+		attack: 0.001, noise: 1.2, noiseTau: 0.004, lp: 1900,
+		dur: 0.07, gain: 0.23}
+	pageWav = paginaVoice.takes()[0]
 	// tic: toque seco y discreto, como el teclado de un celular
 	ticVoice = tapVoice{
 		modes:  []tapMode{{1250, 1, 0.0032}, {2100, 0.35, 0.0018}, {520, 0.45, 0.005}},
@@ -40,7 +47,7 @@ var (
 		attack: 0.0012, noise: 0.08, noiseTau: 0.001, lp: 2000,
 		dur: 0.1, gain: 0.26}
 
-	tapTakes = [][][]byte{gotaVoice.takes(), ticVoice.takes(), maderaVoice.takes(), {clickWav}}
+	tapTakes = [][][]byte{teclaVoice.takes(), ticVoice.takes(), maderaVoice.takes(), {clickWav}}
 )
 
 func tapIndex() int { return max(0, indexOf(tapKeys, cfg.Toque)) }

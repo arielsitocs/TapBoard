@@ -88,6 +88,19 @@ func settingsNotice(msg string) {
 	invalidate(hwnd)
 }
 
+// reloadConfig vuelve a leer config.json; si tiene un error, sigue con la
+// configuración actual.
+func reloadConfig() {
+	nc := loadConfig()
+	if configBroken {
+		toast("config.json tiene un error: sigo con la configuración actual")
+		return
+	}
+	cfg = nc
+	applyIconSet()
+	placeWindow()
+}
+
 func exportConfig() {
 	name := "TapBoard-respaldo-" + time.Now().Format("2006-01-02") + ".json"
 	path := fileDialog(true, "Guardar respaldo", name)
